@@ -2,7 +2,7 @@
 
 All notable changes to Product Builder. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [3.5.0] — 2026-12-21
 
 - **Pick and Spacing inside a framed real app.** A screen that frames the project's own front end (another
   origin, e.g. a Vite dev server) could not be measured: the browser keeps the documents apart, so the bar's
