@@ -3702,13 +3702,14 @@
     .cv-cap-id { font: var(--pb-w-reg) 20px/1 var(--pb-mono); color: var(--pb-ink-3); }
     .cv-cap .ia-dot { width: 14px; height: 14px; margin-right: 0; }
     .cv-box { position: relative; width: 100%; contain: layout; }
-    /* the ring a highlight or a pulse draws is an overlay of the box, so no frame has to change to wear it */
-    .cv-box::after { content: ''; position: absolute; inset: -8px; border-radius: var(--pb-r-lg); pointer-events: none; box-shadow: 0 0 0 0 transparent; }
-    .cv-node.is-hl .cv-box::after { box-shadow: 0 0 0 8px var(--pb-info); }
-    .cv-node.is-pulse .cv-box::after { animation: cv-pulse 0.9s ease-out 2; }
-    .cv-node.is-active .cv-box::after { box-shadow: 0 0 0 3px var(--pb-hair-2); }
+    /* the ring a highlight or a pulse draws is an overlay of the whole node (caption and frame), outside it, so no frame has to
+       change to wear it and the ring never lands on the caption */
+    .cv-node--screen::after { content: ''; position: absolute; inset: -8px; border-radius: var(--pb-r-lg); pointer-events: none; box-shadow: 0 0 0 0 transparent; }
+    .cv-node--screen.is-hl::after { box-shadow: 0 0 0 8px var(--pb-info); }
+    .cv-node--screen.is-pulse::after { animation: cv-pulse 0.9s ease-out 2; }
+    .cv-node--screen.is-active::after { box-shadow: 0 0 0 3px var(--pb-hair-2); }
     @keyframes cv-pulse { 0% { box-shadow: 0 0 0 0 var(--pb-info); } 100% { box-shadow: 0 0 0 64px transparent; } }
-    @media (prefers-reduced-motion: reduce) { .cv-node.is-pulse .cv-box::after { animation: none; box-shadow: 0 0 0 8px var(--pb-info); } }
+    @media (prefers-reduced-motion: reduce) { .cv-node--screen.is-pulse::after { animation: none; box-shadow: 0 0 0 8px var(--pb-info); } }
     .cv-frame { box-sizing: border-box; }
     .cv-frame .proto-screen { user-select: text; }
     /* the stand-in for a frame that is not live: light, the screen's name large enough to read from a far zoom */
@@ -12883,12 +12884,11 @@
           var k = s == null ? scale : clampS(s);
           ctl.set(k, -(cx - contentW / 2) * k, -(cy - contentH / 2) * k, animate);
         },
-        // a stage rectangle, as large as o.floor..o.ceil allow; an axis it overflows (or every axis, with o.anchor) is anchored at its start
+        // a stage rectangle, centred, at o.scale or else as large as o.floor..o.ceil allow; an axis it overflows (or every axis, with o.anchor) is anchored at its start
         showRect: function (x, y, w, h, o) {
           o = o || {};
           var vw = viewport.clientWidth, vh = viewport.clientHeight, pad = o.pad == null ? 32 : o.pad;
-          var k = Math.min((vw - pad * 2) / w, (vh - pad * 2) / h);
-          k = clampS(Math.max(o.floor || 0, Math.min(o.ceil || maxS, k)));
+          var k = o.scale ? clampS(o.scale) : clampS(Math.max(o.floor || 0, Math.min(o.ceil || maxS, Math.min((vw - pad * 2) / w, (vh - pad * 2) / h))));
           var nx = -((x + w / 2) - contentW / 2) * k, ny = -((y + h / 2) - contentH / 2) * k;
           if (o.anchor || w * k > vw - pad * 2) nx = pad - vw / 2 - (x - contentW / 2) * k;
           if (o.anchor || h * k > vh - pad * 2) ny = pad - vh / 2 - (y - contentH / 2) * k;
@@ -13774,7 +13774,8 @@
        ===================================================================================== */
     const PB_CV = {
       GUTTER: 96, PAD: 64, LANE_HEAD: 88, LANE_GAP: 120,
-      CHANNEL: 96, CAP: 44, ITEM_TOP: 84, BUS: 40, STRIP: 172,      // a row's band: channel · caption · frame · strip
+      CHANNEL: 96, CAP: 44, ITEM_TOP: 84,                              // a row's band: channel · caption · frame · strip (the first and last grow with the edges they hold)
+      LV_CH: 18, LV_STRIP: 52, PORT_STEP: 26, SLOT: 7,                 // the pitch of the levels in a channel and in a strip, of the ports on a node (an arrowhead is 21px wide: no two touch), and of the verticals in a gutter
       START_W: 144, PILL_H: 56, ITEM_W: 272, ITEM_GAP: 20, DIAMOND: 160,
       PH_ZOOM: 0.35, MAX_LIVE: 12, HL_MS: 2000, MIN_ZOOM: 0.02, MAX_ZOOM: 2,
       S: null,   // the board on screen — null in the Prototype view
@@ -13892,6 +13893,9 @@
       return { lane: L, nodes: nodes, by: by, edges: edges, items: items };
     }
 
+    /* Placement is three passes. X first (columns, and the items under each node). Then what every edge needs —
+       its kind, its ports, and a LEVEL in the channel above its row or the strip below it — which decides how tall
+       a channel and a strip are. Then Y. */
     function pbCvPlace(P, ox, oy, dev) {
       const C = PB_CV, nodes = P.nodes;
       const ncol = nodes.reduce((m, n) => Math.max(m, n.col + 1), 0), nrow = nodes.reduce((m, n) => Math.max(m, n.row + 1), 0);
@@ -13899,60 +13903,188 @@
       for (let c = 0; c < ncol; c++) inner.push(0);
       const itemsW = k => { const n = (P.items[k] || []).length; return n ? n * C.ITEM_W + (n - 1) * C.ITEM_GAP : 0; };
       nodes.forEach(n => { inner[n.col] = Math.max(inner[n.col], n.w, itemsW(n.key)); });
+      // a gutter is 96px, and wider only when more links run down it than 7px slots fit
+      pbCvKinds(P);
+      const GW = P.GW = {};
+      for (let c = 0; c < ncol; c++) GW[c] = Math.max(C.GUTTER, 38 + (P.gutN[c] || 0) * C.SLOT);
+      P.padL = Math.max(C.PAD, 30 + (P.gutN[-1] || 0) * C.SLOT);
+      P.padR = ncol ? Math.max(C.PAD, GW[ncol - 1] / 2 + 16) : C.PAD;
       const colX = [];
-      let x = ox + C.PAD;
-      inner.forEach((w, c) => { colX[c] = x; x += w + C.GUTTER; });
-      const band = C.CHANNEL + C.CAP + dev.h + C.STRIP;
-      P.x = ox; P.y = oy; P.w = (ncol ? x - C.GUTTER : ox + C.PAD) + C.PAD - ox;
-      P.h = C.LANE_HEAD + (nrow ? nrow * band : 96);
-      P.band = band; P.colX = colX; P.inner = inner;
+      let x = ox + P.padL;
+      inner.forEach((w, c) => { colX[c] = x; x += w + (c < ncol - 1 ? GW[c] : 0); });
+      P.x = ox; P.y = oy; P.w = (ncol ? x : ox + P.padL) + P.padR - ox; P.colX = colX; P.inner = inner; P.fh = dev.h;
+      // the middle of the gutter right of column c (c = −1: the margin left of column 0) and how wide it is
+      P.gutC = c => c < 0 ? ox + P.padL / 2 : colX[c] + inner[c] + GW[c] / 2;
+      P.gutW = c => c < 0 ? P.padL : GW[c];
       nodes.forEach(n => {
-        const top = oy + C.LANE_HEAD + n.row * band;
-        n.bandTop = top; n.fy = top + C.CHANNEL + C.CAP; n.rowBottom = n.fy + dev.h; n.midY = n.fy + dev.h / 2;
         n.x = colX[n.col] + (inner[n.col] - n.w) / 2; n.cx = n.x + n.w / 2; n.left = n.x; n.right = n.x + n.w;
-        if (n.kind === 'screen') { n.y = top + C.CHANNEL; n.bh = C.CAP + dev.h; n.bottom = n.rowBottom; }
-        else { n.y = n.midY - n.h / 2; n.bh = n.h; n.bottom = n.y + n.h; }
         const its = P.items[n.key] || [], total = itemsW(n.key);
-        its.forEach((it, i) => {
-          it.w = C.ITEM_W; it.h = C.PILL_H; it.x = n.cx - total / 2 + i * (C.ITEM_W + C.ITEM_GAP); it.y = n.rowBottom + C.ITEM_TOP;
-          it.cx = it.x + it.w / 2; it.busY = n.rowBottom + C.BUS; it.row = n.row;
-        });
+        its.forEach((it, i) => { it.w = C.ITEM_W; it.h = C.PILL_H; it.x = n.cx - total / 2 + i * (C.ITEM_W + C.ITEM_GAP); it.cx = it.x + it.w / 2; it.row = n.row; });
+      });
+      pbCvAllocate(P);
+      P.chanH = Math.max(C.CHANNEL, 48 + P.chanLv * C.LV_CH);
+      P.itemTop = Math.max(C.ITEM_TOP, 32 + P.stripLv * C.LV_STRIP);
+      P.band = P.chanH + C.CAP + dev.h + P.itemTop + C.PILL_H + 28;
+      P.h = C.LANE_HEAD + (nrow ? nrow * P.band : 96);
+      nodes.forEach(n => {
+        const top = oy + C.LANE_HEAD + n.row * P.band;
+        n.bandTop = top; n.fy = top + P.chanH + C.CAP; n.rowBottom = n.fy + dev.h; n.midY = n.fy + dev.h / 2;
+        if (n.kind === 'screen') { n.y = top + P.chanH; n.bh = C.CAP + dev.h; n.bottom = n.rowBottom; }
+        else { n.y = n.midY - n.h / 2; n.bh = n.h; n.bottom = n.y + n.h; }
+        (P.items[n.key] || []).forEach(it => { it.y = n.rowBottom + P.itemTop; });
       });
     }
 
-    /* Orthogonal routes. A link to the next column is a straight line or one Z through the gutter between; every
-       other link (a skip, a back link, one that stays in its column) leaves by the gutter on the right of its
-       source, runs in the channel above the target's row, and enters by the gutter on the left of the target —
-       so no segment ever crosses a frame. Edges that share a gutter or a channel are offset a little. */
-    function pbCvRoute(P) {
-      const C = PB_CV, gcnt = {}, ccnt = {}, itemBy = {};
-      Object.keys(P.items).forEach(k => P.items[k].forEach(it => { itemBy[it.key] = it; }));
-      const gut = c => c < 0 ? P.colX[0] - C.GUTTER / 2 : P.colX[c] + P.inner[c] + C.GUTTER / 2;
-      const goff = c => { gcnt[c] = (gcnt[c] || 0) + 1; return ((gcnt[c] - 1) % 7 - 3) * 8; };
-      const coff = r => { ccnt[r] = (ccnt[r] || 0) + 1; return ((ccnt[r] - 1) % 6) * 14; };
-      const tcnt = {}, toff = k => { const n = tcnt[k] = (tcnt[k] || 0) + 1; return [0, 14, -14, 28, -28][(n - 1) % 5]; };
-      P.edges.forEach(e => {
-        const a = P.by[e.a], b = P.by[e.b], it = itemBy[e.b];
-        let pts = null;
-        if (!a) return;
-        if (it) pts = [[a.cx, a.bottom], [a.cx, it.busY], [it.cx, it.busY], [it.cx, it.y]];
-        else if (b) {
-          const S = [a.right, a.midY], D = [b.left, b.midY];
+    /* What each edge needs, from x alone.
+         kind  straight   the next column, same row                       a line
+               z          the next column, another row                    one Z through the gutter between
+               top        same row, a skip or a back link                 up out of the source's top, along the
+                                                                          channel, down onto the target's top
+               chan       any other                                       out by the gutter right of the source, along
+                                                                          the channel above the target's row, in by the
+                                                                          gutter left of it
+               strip      to an item below its own row                    straight down when the port can sit over the
+                                                                          item, else down · across · down in the strip
+               stripFar   to an item under another row                    by a gutter to that row's strip
+       Every edge that needs a horizontal run takes the lowest LEVEL in its row's channel or strip that no overlapping
+       run (30px of slack each side) already holds, shortest runs first, so no two runs share a line. An item has one
+       arrival x per incoming edge and a node one port x per outgoing one, in the order of where they go, so no two
+       verticals share a line either. */
+    /* Each edge's kind, from columns and rows alone, and how many verticals will run down each gutter (gutN). */
+    function pbCvKinds(P) {
+      const by = P.by, itemBy = {};
+      P.gutN = {};
+      Object.keys(P.items).forEach(k => P.items[k].forEach(it => { it.row = by[it.from].row; itemBy[it.key] = it; }));
+      P.itemBy = itemBy;
+      const bump = c => { P.gutN[c] = (P.gutN[c] || 0) + 1; };
+      P.edges.forEach((e, i) => {
+        const a = by[e.a], b = by[e.b], it = itemBy[e.b];
+        e.i = i; e.ok = !!a && !!(b || it);
+        if (!e.ok) return;
+        if (it) { e.kind = it.row === a.row ? 'strip' : 'stripFar'; if (e.kind === 'stripFar') bump(a.col); }
+        else {
           e.back = !(b.col > a.col);
-          if (a.row === b.row && b.col !== a.col + 1) {
-            // a back or skip link in one row: up out of the source's top, along the channel, down onto the target's top
-            const yc = a.bandTop + 20 + coff(a.row), xa = a.cx + toff(a.key), xb = b.cx + toff(b.key);
-            pts = [[xa, a.y], [xa, yc], [xb, yc], [xb, b.y]];
-          } else if (b.col === a.col + 1) {
-            if (a.midY === b.midY) pts = [S, D];
-            else { const gx = gut(a.col) + goff(a.col); pts = [S, [gx, S[1]], [gx, D[1]], D]; }
-          } else {
-            const g1 = gut(a.col) + goff(a.col), g2 = gut(b.col - 1) + goff(b.col - 1), yc = b.bandTop + 20 + coff(b.row);
-            pts = [S, [g1, S[1]], [g1, yc], [g2, yc], [g2, D[1]], D];
-          }
+          e.kind = b.col === a.col + 1 ? (a.row === b.row ? 'straight' : 'z') : (a.row === b.row ? 'top' : 'chan');
+          if (e.kind === 'z') bump(a.col);
+          if (e.kind === 'chan') bump(a.col);
         }
-        if (!pts) return;
-        e.pts = pts.filter((p, i) => !i || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
+      });
+    }
+    function pbCvAllocate(P) {
+      const C = PB_CV, by = P.by, itemBy = P.itemBy;
+      const inc = {}, out = {};
+      P.edges.forEach(e => {
+        if (!e.ok || (e.kind !== 'strip' && e.kind !== 'stripFar')) return;
+        (inc[e.b] = inc[e.b] || []).push(e);
+        if (e.kind === 'strip') (out[e.a] = out[e.a] || []).push(e);
+      });
+      Object.keys(inc).forEach(k => {
+        const it = itemBy[k], es = inc[k].sort((p, q) => by[p.a].cx - by[q.a].cx || p.i - q.i);
+        es.forEach((e, j) => { e.arr = it.cx + (j - (es.length - 1) / 2) * C.PORT_STEP; });
+      });
+      Object.keys(out).forEach(k => {
+        const a = by[k], es = out[k].sort((p, q) => p.arr - q.arr || p.i - q.i), half = a.kind === 'decision' ? 36 : Math.max(0, a.w / 2 - 24);
+        let prev = -Infinity;
+        es.forEach(e => { const x = Math.max(Math.min(a.cx + half, Math.max(a.cx - half, e.arr)), prev + C.PORT_STEP); e.port = x; prev = x; });
+        const over = es.length ? es[es.length - 1].port - (a.cx + half) : 0;
+        if (over > 0) es.forEach(e => { e.port -= over; });
+        es.forEach(e => { e.straight = Math.abs(e.port - e.arr) < 0.5; });
+      });
+      // a node's top takes one slot per edge that leaves or enters it: 0, +26, −26, +52, −52 … as far as the node is wide
+      // (then it wraps: only a pill or a diamond runs out)
+      const tcnt = {}, toff = n => {
+        const s = tcnt[n.key] || 0, o = (s % 2 ? Math.ceil(s / 2) : -(s / 2)) * C.PORT_STEP;
+        tcnt[n.key] = s + 1;
+        return Math.abs(o) <= Math.max(0, n.w / 2 - 12) ? o : ((s % 5) - 2) * C.PORT_STEP;
+      };
+      const need = [];
+      P.edges.forEach(e => {
+        if (!e.ok) return;
+        const a = by[e.a], b = by[e.b], it = itemBy[e.b], g = P.gutC;
+        // m: the slack either side of a run, for the gutter slots it will be given (±42) or the port it already has
+        if (e.kind === 'top') {
+          e.oa = toff(a); e.ob = toff(b);
+          need.push({ e: e, key: 'c' + a.row, lo: Math.min(a.cx + e.oa, b.cx + e.ob), hi: Math.max(a.cx + e.oa, b.cx + e.ob), m: 20 });
+        }
+        else if (e.kind === 'chan') {
+          e.ob = toff(b);
+          need.push({ e: e, key: 'c' + b.row, lo: Math.min(g(a.col), b.cx + e.ob), hi: Math.max(g(a.col), b.cx + e.ob), m: 50 });
+        }
+        else if (e.kind === 'strip' && !e.straight) need.push({ e: e, key: 's' + a.row, lo: Math.min(e.port, e.arr), hi: Math.max(e.port, e.arr), m: 20 });
+        else if (e.kind === 'stripFar') need.push({ e: e, key: 's' + it.row, lo: Math.min(g(a.col), e.arr), hi: Math.max(g(a.col), e.arr), m: 50 });
+      });
+      need.sort((p, q) => (p.hi - p.lo) - (q.hi - q.lo));
+      const taken = {};
+      P.chanLv = 0; P.stripLv = 0;
+      need.forEach(n => {
+        const list = taken[n.key] = taken[n.key] || [];
+        let L = 0;
+        while (list.some(t => t.L === L && n.lo - n.m < t.hi + t.m && n.hi + n.m > t.lo - t.m)) L++;
+        list.push({ L: L, lo: n.lo, hi: n.hi, m: n.m });
+        n.e.level = L;
+        if (n.key.charAt(0) === 'c') P.chanLv = Math.max(P.chanLv, L + 1); else P.stripLv = Math.max(P.stripLv, L + 1);
+      });
+    }
+
+    /* The routes themselves, from what pbCvAllocate decided. Three more rules keep two edges off one line:
+       a vertical that runs in a gutter takes a slot (7px apart) that no other vertical in that gutter holds over the
+       same stretch; a node's top takes one slot per edge that leaves or enters it; and a straight edge keeps the
+       middle of a node's side while every other edge there takes its own offset, so two edges never arrive on one
+       line. A diamond's side is a vertex, so an offset port sits on its slanted edge. */
+    function pbCvRoute(P) {
+      const C = PB_CV, by = P.by, itemBy = P.itemBy, vert = {}, side = {};
+      // the k-th slot in a gutter: 0, +7, −7, +14, −14 … as far as the gutter is wide (the gutter was widened for the verticals it holds)
+      const gslot = (c, y1, y2) => {
+        const lo = Math.min(y1, y2), hi = Math.max(y1, y2), list = vert[c] = vert[c] || [], reach = P.gutW(c) / 2 - 8;
+        let pick = 0;
+        for (let k = 0; ; k++) {
+          const s = (k % 2 ? Math.ceil(k / 2) : -(k / 2)) * C.SLOT;
+          if (Math.abs(s) > reach) break;
+          if (!list.some(v => Math.abs(v.s - s) < C.SLOT - 1 && lo < v.hi - 4 && hi > v.lo + 4)) { pick = s; break; }
+        }
+        list.push({ s: pick, lo: lo, hi: hi });
+        return P.gutC(c) + pick;
+      };
+      const topY =(n, o) => n.kind === 'decision' ? n.y + (n.h / 2) * Math.abs(o) / (n.w / 2) : n.y;   // a diamond's top is a vertex: an offset sits on its slope
+      // the k-th edge on a node's left or right side: +26, −26, +52, −52 … down the side (a straight edge keeps the middle)
+      const sideDy = (n, s, straight) => {
+        if (straight) return 0;
+        const key = n.key + s, k = side[key] || 0, P1 = C.PORT_STEP, reach = Math.max(P1, n.h / 2 - 24);
+        side[key] = k + 1;
+        const o = (k % 2 ? -1 : 1) * P1 * (Math.floor(k / 2) + 1);
+        return Math.abs(o) <= reach ? o : (k % 2 ? -1 : 1) * P1;
+      };
+      const edgeX = (n, dir, dy) => n.kind === 'decision' ? n.cx + dir * (n.w / 2) * (1 - Math.abs(dy) / (n.h / 2)) : (dir > 0 ? n.right : n.left);
+      const bandTop = r => P.y + C.LANE_HEAD + r * P.band;
+      const chY = (r, L) => bandTop(r) + P.chanH - 24 - L * C.LV_CH;                   // level 0 is the one nearest the captions
+      const stripY = (r, L) => bandTop(r) + P.chanH + C.CAP + P.fh + 28 + L * C.LV_STRIP;   // level 0 is the one nearest the frames
+      P.edges.forEach(e => {
+        if (!e.ok) return;
+        const a = by[e.a], b = by[e.b], it = itemBy[e.b];
+        let pts = null;
+        if (e.kind === 'strip' || e.kind === 'stripFar') {
+          if (e.kind === 'strip') {
+            const y0 = a.kind === 'decision' ? a.midY + (a.h / 2) * (1 - Math.abs(e.port - a.cx) / (a.w / 2)) : a.bottom;
+            if (e.straight) pts = [[e.arr, y0], [e.arr, it.y]];
+            else { const yb = stripY(a.row, e.level); pts = [[e.port, y0], [e.port, yb], [e.arr, yb], [e.arr, it.y]]; }
+          } else {
+            const dy = sideDy(a, 'R', false), ya = a.midY + dy, yb = stripY(it.row, e.level), gx = gslot(a.col, ya, yb);
+            pts = [[edgeX(a, 1, dy), ya], [gx, ya], [gx, yb], [e.arr, yb], [e.arr, it.y]];
+          }
+        } else if (e.kind === 'top') {
+          const yc = chY(b.row, e.level);
+          pts = [[a.cx + e.oa, topY(a, e.oa)], [a.cx + e.oa, yc], [b.cx + e.ob, yc], [b.cx + e.ob, topY(b, e.ob)]];
+        } else if (e.kind === 'chan') {
+          // out by the gutter, along the channel above the target's row, down onto the target's top (which has room for any number)
+          const da = sideDy(a, 'R', false), ya = a.midY + da, yc = chY(b.row, e.level), g1 = gslot(a.col, ya, yc);
+          pts = [[edgeX(a, 1, da), ya], [g1, ya], [g1, yc], [b.cx + e.ob, yc], [b.cx + e.ob, topY(b, e.ob)]];
+        } else {
+          const straight = e.kind === 'straight', da = sideDy(a, 'R', straight), db = sideDy(b, 'L', straight);
+          const ya = a.midY + da, yb = b.midY + db, xa = edgeX(a, 1, da), xb = edgeX(b, -1, db);
+          if (straight) pts = [[xa, ya], [xb, yb]];
+          else { const gx = gslot(a.col, ya, yb); pts = [[xa, ya], [gx, ya], [gx, yb], [xb, yb]]; }   // z
+        }
+        if (pts) e.pts = pts.filter((p, i) => !i || Math.abs(p[0] - pts[i - 1][0]) > 0.01 || Math.abs(p[1] - pts[i - 1][1]) > 0.01);
       });
     }
     function pbCvPath(pts, r) {
@@ -13967,14 +14099,60 @@
       const q = pts[pts.length - 1];
       return d + ' L' + f(q[0]) + ' ' + f(q[1]);
     }
-    /* where an edge's label sits: on the last stretch, just before the arrowhead, clear of the line */
-    function pbCvLabelPt(pts) {
-      // a route into the strip below a row (down, across, down): the label rides the run across, when it is long enough to hold one
-      if (pts.length === 4 && pts[1][1] === pts[2][1] && Math.abs(pts[2][0] - pts[1][0]) >= 160) return [(pts[1][0] + pts[2][0]) / 2, pts[1][1] - 20];
-      const p = pts[pts.length - 2], q = pts[pts.length - 1], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-      const t = Math.min(len / 2, 64), ux = (q[0] - p[0]) / len, uy = (q[1] - p[1]) / len;
-      const x = q[0] - ux * t, y = q[1] - uy * t;
-      return Math.abs(uy) > Math.abs(ux) ? [x + 24, y] : [x, y - 16];
+    /* Labels. A label sits beside its own edge, on the longest stretch that has room, and never on another edge,
+       on an arrowhead (the 26px square at every edge's end), on a node, or on a label already placed. Candidates
+       are tried along each stretch (middle first), on each side; a label that fits nowhere takes the place that
+       touches the fewest. */
+    function pbCvTextW(t) {
+      const f = pbCvTextW;
+      try {
+        f.ctx = f.ctx || document.createElement('canvas').getContext('2d');
+        f.font = f.font || '700 20px ' + (getComputedStyle(document.documentElement).getPropertyValue('--pb-font') || 'sans-serif');
+        f.ctx.font = f.font;
+        const w = f.ctx.measureText(t).width;
+        if (w > 0) return w;
+      } catch (e) { /* no canvas: the estimate below */ }
+      return String(t).length * 12;
+    }
+    function pbCvLabels(P) {
+      const obs = [];
+      const R = (x0, y0, x1, y1) => obs.push({ x0: x0, y0: y0, x1: x1, y1: y1 });
+      P.edges.forEach(e => {
+        if (!e.pts) return;
+        for (let k = 1; k < e.pts.length; k++) {
+          const p = e.pts[k - 1], q = e.pts[k];
+          R(Math.min(p[0], q[0]) - 2, Math.min(p[1], q[1]) - 2, Math.max(p[0], q[0]) + 2, Math.max(p[1], q[1]) + 2);
+        }
+        const p = e.pts[e.pts.length - 2], q = e.pts[e.pts.length - 1], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        const cx = q[0] - (q[0] - p[0]) / len * 11, cy = q[1] - (q[1] - p[1]) / len * 11;
+        R(cx - 13, cy - 13, cx + 13, cy + 13);
+      });
+      P.nodes.forEach(n => R(n.x, n.y, n.x + n.w, n.y + n.bh));
+      Object.keys(P.items).forEach(k => P.items[k].forEach(it => R(it.x, it.y, it.x + it.w, it.y + it.h)));
+      const hits = b => obs.filter(o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0).length;
+      P.edges.forEach(e => {
+        if (!e.pts || !e.label) return;
+        const w = pbCvTextW(e.label) + 30, h = 36, segs = [];
+        for (let k = 1; k < e.pts.length; k++) {
+          const p = e.pts[k - 1], q = e.pts[k], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (len >= 1) segs.push({ p: p, q: q, len: len, hz: Math.abs(q[1] - p[1]) < 0.5 });
+        }
+        segs.sort((s, t) => t.len - s.len);
+        let best = null, bestN = Infinity;
+        search: for (let i = 0; i < segs.length; i++) {
+          const s = segs[i], sides = s.hz ? [-1, 1] : [1, -1];
+          for (const f of [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]) {
+            for (let j = 0; j < 2; j++) {
+              const x = s.p[0] + (s.q[0] - s.p[0]) * f, y = s.p[1] + (s.q[1] - s.p[1]) * f;
+              // 16px clear of its own line: an arrowhead's square reaches 13px either side of the line
+              const cx = s.hz ? x : x + sides[j] * (w / 2 + 16), cy = s.hz ? y + sides[j] * (h / 2 + 16) : y;
+              const b = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 }, n = hits(b);
+              if (n < bestN) { bestN = n; best = { x: cx, y: cy, b: b }; if (!n) break search; }
+            }
+          }
+        }
+        if (best) { e.lbl = { x: best.x, y: best.y }; R(best.b.x0, best.b.y0, best.b.x1, best.b.y1); }
+      });
     }
 
     function pbCvBuild(model, dev) {
@@ -13984,6 +14162,7 @@
         const P = pbCvPlan(L, model, nav, dev);
         pbCvPlace(P, C.PAD, y, dev);
         pbCvRoute(P);
+        pbCvLabels(P);
         plans.push(P);
         y += P.h + C.LANE_GAP; right = Math.max(right, P.x + P.w);
       });
@@ -14028,12 +14207,13 @@
     }
     function pbCvEdgesHTML(lay) {
       const mk = (id, cls) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="${cls}" d="M0 1 L9 5 L0 9z"/></marker>`;
-      let paths = '', labels = '';
+      let paths = '', labels = '', n = 0;
       lay.plans.forEach(P => P.edges.forEach(e => {
         if (!e.pts) return;
-        const tone = e.tone || (e.type === 'exit' ? 'exit' : '');
-        paths += `<path class="cv-edge cv-edge--${e.type}${e.back ? ' cv-edge--back' : ''}${tone ? ' cv-edge--' + tone : ''}" data-cv-lane="${escapeHtmlAttr(P.lane.id)}" data-from="${escapeHtmlAttr(e.a)}" data-to="${escapeHtmlAttr(e.b)}" d="${pbCvPath(e.pts, 10)}" marker-end="url(#cv-arr${tone ? '-' + tone : ''})"/>`;
-        if (e.label) { const lp = pbCvLabelPt(e.pts); labels += `<span class="cv-elabel${e.tone ? ' cv-elabel--' + e.tone : ''}" style="left:${Math.round(lp[0])}px;top:${Math.round(lp[1])}px">${pbEscape(e.label)}</span>`; }
+        const tone = e.tone || (e.type === 'exit' ? 'exit' : ''), pts = e.pts.map(p => Math.round(p[0] * 10) / 10 + ',' + Math.round(p[1] * 10) / 10).join(' ');
+        paths += `<path class="cv-edge cv-edge--${e.type}${e.back ? ' cv-edge--back' : ''}${tone ? ' cv-edge--' + tone : ''}" data-i="${n}" data-cv-lane="${escapeHtmlAttr(P.lane.id)}" data-from="${escapeHtmlAttr(e.a)}" data-to="${escapeHtmlAttr(e.b)}" data-pts="${pts}" d="${pbCvPath(e.pts, 10)}" marker-end="url(#cv-arr${tone ? '-' + tone : ''})"/>`;
+        if (e.label && e.lbl) labels += `<span class="cv-elabel${e.tone ? ' cv-elabel--' + e.tone : ''}" data-i="${n}" style="left:${Math.round(e.lbl.x)}px;top:${Math.round(e.lbl.y)}px">${pbEscape(e.label)}</span>`;
+        n++;
       }));
       return `<svg class="cv-edges" width="${lay.W}" height="${lay.H}" viewBox="0 0 ${lay.W} ${lay.H}" aria-hidden="true"><defs>${mk('cv-arr', 'cv-arrow')}${mk('cv-arr-yes', 'cv-arrow cv-arrow--yes')}${mk('cv-arr-no', 'cv-arrow cv-arrow--no')}${mk('cv-arr-exit', 'cv-arrow cv-arrow--exit')}</defs>${paths}</svg>${labels}`;
     }
@@ -14082,7 +14262,7 @@
       const S = PB_CV.S;
       if (state.protoView !== 'canvas' || !S || !S.ctl || !S.stage.isConnected) return false;
       e.preventDefault();
-      if (k === 'f') S.ctl.fit(true); else S.ctl.zoomTo(1);
+      if (k === 'f') S.ctl.fit(true); else pbCvZoom100();
       return true;
     }
     /* Pick, Spacing and ⌥-inspect name the screen under the pointer: on the board that is the frame's, not the one last opened. */
@@ -14175,7 +14355,7 @@
       if (focus && S.nodes[focus]) { pbCvPan(focus, { instant: true, scale: keep }); return; }
       if (had && had.sig === S.sig) { ctl.set(had.scale, had.tx, had.ty, false); return; }
       if (had && S.nodes[state.protoScreenId]) { pbCvPan(state.protoScreenId, { instant: true, scale: keep }); return; }
-      ctl.fit(false);
+      pbCvOpenView(S);
     }
 
     /* ── live frames ──────────────────────────────────────────────────────────────────────── */
@@ -14306,7 +14486,7 @@
       const S = PB_CV.S;
       if (!S || !S.nodeEl[id]) return;
       if (S.owner !== id && S.recs[id]) { S.owner = id; pbCvIdsApply(); }
-      state.protoScreenId = id;
+      state.protoScreenId = id; state.cvLast = id;
       Array.prototype.forEach.call(S.stage.querySelectorAll('.cv-node.is-active'), n => { if (n !== S.nodeEl[id]) n.classList.remove('is-active'); });
       S.nodeEl[id].classList.add('is-active');
       pbCvTreeSync();
@@ -14324,16 +14504,40 @@
       o = o || {};
       const S = PB_CV.S, n = S && S.nodes[id];
       if (!n) return false;
-      S.ctl.centerOn(n.x + n.w / 2, n.y + n.bh / 2, o.scale || Math.max(S.ctl.get().scale, o.minScale || 0), !o.instant);   // o.scale: exactly; o.minScale: at least
+      // the whole node, caption included, centred; one taller than the window is held by its top-left, so a caption is never cut off at the top
+      S.ctl.showRect(n.x, n.y, n.w, n.bh, { scale: o.scale || Math.max(S.ctl.get().scale, o.minScale || 0), pad: 20, animate: !o.instant });   // o.scale: exactly; o.minScale: at least
       if (o.pulse) pbCvMark(S.nodeEl[id], 'is-pulse', 1900);
       if (o.hl) pbCvMark(S.nodeEl[id], 'is-hl', PB_CV.HL_MS);
       return true;
     }
+    /* A lane: its box centred, whole if it fits at a readable zoom (the board's floor is PH_ZOOM, below which no frame is live;
+       a lane wider than the window at that zoom is held by its left edge, so its Start shows). */
     function pbCvShowLane(id, animate) {
       const S = PB_CV.S, P = S && S.lanes[id];
       if (!P) return false;
-      S.ctl.showRect(P.x, P.y, P.w, Math.min(P.h, S.dev.h + 400), { floor: PB_CV.PH_ZOOM, ceil: 1, anchor: true, animate: animate });   // its top-left corner, like a section heading
+      S.ctl.showRect(P.x, P.y, P.w, P.h, { floor: PB_CV.PH_ZOOM, ceil: 1, animate: animate });
       return true;
+    }
+    /* 0: 100%, centred on the frame last used; with none, on the first frame of the lane nearest the middle of the window. */
+    function pbCvZoom100() {
+      const S = PB_CV.S, v = S.ctl.get();
+      let id = state.cvLast && S.nodes[state.cvLast] ? state.cvLast : null;
+      if (!id) {
+        const cx = S.lay.W / 2 - v.tx / v.scale, cy = S.lay.H / 2 - v.ty / v.scale;
+        let bd = Infinity;
+        S.lay.plans.forEach(P => {
+          if (!P.lane.screens.length) return;
+          const d = Math.hypot(Math.max(P.x - cx, 0, cx - (P.x + P.w)), Math.max(P.y - cy, 0, cy - (P.y + P.h)));
+          if (d < bd) { bd = d; id = P.lane.screens[0]; }
+        });
+      }
+      if (id) pbCvPan(id, { scale: 1 }); else S.ctl.zoomTo(1);
+    }
+    /* The board as it first opens: the whole of it when that is readable, else a readable zoom (PH_ZOOM) held on the first lane's Start. */
+    function pbCvOpenView(S) {
+      const P0 = S.lay.plans[0], vw = S.vp.clientWidth, vh = S.vp.clientHeight;
+      if (!P0 || Math.min((vw - 64) / S.lay.W, (vh - 64) / S.lay.H) >= PB_CV.PH_ZOOM) { S.ctl.fit(true); return; }
+      S.ctl.showRect(P0.x, P0.y, P0.w, P0.h, { scale: PB_CV.PH_ZOOM, anchor: true, pad: 32 });
     }
     /* A jump: to another lane. It highlights where it lands for a moment and offers the way back. */
     function pbCvJump(kind, id) {

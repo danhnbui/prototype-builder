@@ -56,28 +56,42 @@ def _load(stem, path):
 
 
 render = _load("render", os.path.join(TOOLS, "render.py"))
+GEOM_JS = _load("proto_canvas", os.path.join(ROOT, "tests", "proto_canvas.py")).GEOM_JS   # the arrow geometry check, shared with proto_canvas.py
 
 
-def board(tmp, name, flowed):
-    """The golden project grown to N screens. flowed: 4 flows of 10 screens each; else no flow.flows at all."""
+def board(tmp, name, flowed, hub=False, stack=False):
+    """The golden project grown to N screens, each clone linking on to the next.
+    flowed: 4 flows of 10 screens each; else no flow.flows at all (one Unassigned lane).
+    hub: instead, 14 clones in ONE flow where every screen also links back to the first — thirteen links stacked on one node.
+    stack: no flows, and every clone ALSO keeps golden's two links (to dashboard and to account) — 37 links into each of two nodes."""
+    n = 14 if hub else N
     d = os.path.join(tmp, name)
     shutil.copytree(GOLDEN_DIR, d)
     reg_path = os.path.join(d, "registry.json")
     reg = json.load(open(reg_path, encoding="utf-8"))
     base = next(s for s in reg["screens"] if s["id"] == "login")
     body = open(os.path.join(d, "render", "screens", "login.js"), encoding="utf-8").read()
+    if hub:
+        reg["screens"] = []
     ids = [s["id"] for s in reg["screens"]]
-    for i in range(N - len(ids)):
-        sid = f"clone-{i:02d}"
-        fn = f"renderScreenClone{i:02d}"
-        src = body.replace("renderScreenLogin", fn).replace("'</div></div>';", f"'<a data-nav=\"clone-{(i + 1) % (N - 3):02d}\" href=\"#\">Next</a></div></div>';")
+    names = [f"clone-{i:02d}" for i in range(n - len(ids))] if not hub else [f"hub-{i:02d}" for i in range(n)]
+    for i, sid in enumerate(names):
+        nxt = names[(i + 1) % len(names)]
+        fn = "renderScreen" + sid.title().replace("-", "")
+        # the clone's own two links (golden's button props) go to the next clone, or — in the hub — one to the hub
+        src = body.replace("renderScreenLogin", fn)
+        if not stack:
+            src = src.replace("dataGo: 'dashboard'", f"dataGo: '{names[0] if hub else nxt}'").replace("dataNav: 'account'", f"dataNav: '{nxt}'")
+        src = src.replace("'</div></div>';", f"'<a data-nav=\"{nxt}\" href=\"#\">Next</a></div></div>';")
         open(os.path.join(d, "render", "screens", f"{sid}.js"), "w", encoding="utf-8").write(src)
         clone = json.loads(json.dumps(base))
-        clone.update({"id": sid, "name": f"Clone {i:02d}", "renderFn": fn, "renderSrc": f"render/screens/{sid}.js"})
+        clone.update({"id": sid, "name": sid.replace("-", " ").title(), "renderFn": fn, "renderSrc": f"render/screens/{sid}.js"})
         reg["screens"].append(clone)
         ids.append(sid)
-    assert len(reg["screens"]) == N
-    if flowed:
+    assert len(reg["screens"]) == n
+    if hub:
+        reg["flow"]["flows"] = [{"id": "hub", "name": "Hub", "entry": ids[0], "screens": ids, "ends": [{"id": "done", "label": "Done", "from": ids[-1]}]}]
+    elif flowed:
         per = N // 4
         reg["flow"]["flows"] = [
             {"id": f"f{k}", "name": f"Flow {k}", "entry": ids[k * per], "screens": ids[k * per:(k + 1) * per],
@@ -97,7 +111,7 @@ def sample_script():
       tick(); }"""
 
 
-def run(b, label, url):
+def run(b, label, url, total=N):
     print(label)
     ctx = b.new_context(viewport={"width": 1440, "height": 900})
     pg = ctx.new_page()
@@ -113,7 +127,7 @@ def run(b, label, url):
     check(st["drawMs"] < 1000 and st["firstLiveMs"] is not None and st["firstLiveMs"] < 1000,
           f"draws in < 1 s: layout + markup {st['drawMs']:.0f} ms, first live frame {st['firstLiveMs']:.0f} ms after the draw began")
     check(wall < 1000, f"…and the first live frame is there {wall:.0f} ms after the load event")
-    check(st["nodes"] == N and pg.locator(".cv-node--screen").count() == N, f"a node per screen ({st['nodes']})")
+    check(st["nodes"] == total and pg.locator(".cv-node--screen").count() == total, f"a node per screen ({st['nodes']})")
     check(pg.locator("svg.cv-edges").count() == 1, f"one SVG edge layer, {st['edges']} arrows")
     pg.evaluate(sample_script())
     pg.wait_for_timeout(300)
@@ -128,7 +142,7 @@ def run(b, label, url):
         n = pg.locator(".cv-node--screen[data-live]").count()
         worst = max(worst, n)
         if scale < 0.35:
-            check(n == 0 and pg.locator(".cv-ph").count() == N, f"at {int(scale * 100)}% every frame is a placeholder ({n} live, {pg.locator('.cv-ph').count()} placeholders)")
+            check(n == 0 and pg.locator(".cv-ph").count() == total, f"at {int(scale * 100)}% every frame is a placeholder ({n} live, {pg.locator('.cv-ph').count()} placeholders)")
         else:
             check(n <= MAX_LIVE, f"at {int(scale * 100)}% across the middle of the board: {n} live ≤ {MAX_LIVE}")
     ids = pg.evaluate("[...document.querySelectorAll('.cv-node--screen')].map(n => n.getAttribute('data-cv-screen'))")
@@ -141,7 +155,13 @@ def run(b, label, url):
     check(mx <= MAX_LIVE, f"over the whole run ({smp} frames sampled, a pan to each of the {len(ids)} screens): never more than {mx} live at once")
     check(worst >= 1 and mx >= 1, "…and frames do go live where the view is")
     n_ph = pg.locator(".cv-node--screen .cv-ph").count()
-    check(n_ph >= N - MAX_LIVE, f"the rest are placeholders ({n_ph} of {N})")
+    check(n_ph >= total - MAX_LIVE, f"the rest are placeholders ({n_ph} of {total})")
+    # many edges stacked above the frames, or into a strip, each keep a line of their own
+    g = pg.evaluate(GEOM_JS)
+    check(g["nseg"] >= st["edges"] and not g["overlaps"], f"{g['nseg']} edge segments: none shares a line with another's for more than 8px ({len(g['overlaps'])} do: {g['overlaps'][:2]})")
+    check(not g["hits"], f"…and no label sits on a path, an arrowhead or another label ({len(g['hits'])} do: {g['hits'][:2]})")
+    lv = pg.evaluate("""() => { const S = PB_CV.S; return S.lay.plans.map(P => [P.lane.id, P.chanLv, P.stripLv, P.chanH]); }""")
+    print(f"    channel levels / strip levels per lane (the tallest channel is what holds the stacked links): {lv}")
     check(not errors, f"no console errors ({errors[:2]})")
     ctx.close()
     return st
@@ -152,6 +172,8 @@ def main():
     try:
         flowed = board(tmp, "flowed", True)
         plain = board(tmp, "plain", False)
+        hub = board(tmp, "hub", True, hub=True)
+        stack = board(tmp, "stack", False, stack=True)
         with sync_playwright() as p:
             try:
                 b = p.chromium.launch()
@@ -162,6 +184,10 @@ def main():
             print(f"    board {st['W']:.0f} × {st['H']:.0f}, {st['lanes']} lanes")
             st2 = run(b, "2 · 40 screens in no flow (one Unassigned lane)", "file://" + plain + "?view=canvas")
             check(st2["lanes"] == 1 and st2["W"] < 40 * 1000, f"…laid out as a grid ({st2['W']:.0f} × {st2['H']:.0f}), not a row of 40")
+            st3 = run(b, "3 · a hub: 14 screens in one flow, every one linking back to the first", "file://" + hub + "?view=canvas", total=14)
+            check(st3["lanes"] == 1 and st3["edges"] >= 13 + 13, f"…{st3['edges']} arrows in one lane, thirteen of them stacked on the hub's top")
+            st4 = run(b, "4 · the worst case: 40 unassigned screens, 37 of them linking to the same two", "file://" + stack + "?view=canvas")
+            check(st4["edges"] >= 37 * 2, f"…{st4['edges']} arrows, 74 of them stacked on two screens, each on a line of its own")
             b.close()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

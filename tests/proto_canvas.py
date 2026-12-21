@@ -19,9 +19,14 @@ registry and from what window.PB_LOGIC.nav reports at render, never from a hard-
  11  the structure tree lists flows → screens and pans on click; Compare is disabled with a reason
  12  V · F · 0; switching back opens the screen last clicked
  13  no flows → every screen in Unassigned, with the /pb:plan --flow line
- 14  the pan and zoom survive a Sandbox repaint; a stale board never swallows a navigation; a 390 px window
- 15  fixtures/flows (read only): the same counts, derived from its own registry
- 16  the canvas code is one headed CSS section and one headed JS section
+ 14  geometry: no two edges share a line for more than 8px; no label sits on another path, an arrowhead or a label
+     (the Sign up / Settings board, fixtures/flows, and an Unassigned lane)
+ 15  a link to a screen the role cannot see: the single view's silence, matched
+ 16  a caption is never under a ring, and never cut off at the top
+ 17  the board opens at max(fit, 35%) held on the first lane's Start, with something live; F fits everything
+ 18  the pan and zoom survive a Sandbox repaint; a stale board never swallows a navigation; a 390 px window
+ 19  fixtures/flows (read only): the same counts, derived from its own registry
+ 20  the canvas code is one headed CSS section and one headed JS section
 
 Usage:  python3 tests/proto_canvas.py
 Exit:   0 = clean · 1 = a failure · 2 = Playwright/browser not available (skip)
@@ -153,6 +158,54 @@ def count(t, sel):
     return t.ev("s => document.querySelectorAll(s).length", sel)
 
 
+# What the arrows look like, read off the page (stage coordinates: each path carries its corner points in
+# data-pts, each label its centre in left/top and its real size in offsetWidth/Height).
+#   overlaps  two segments of DIFFERENT edges on one line (within 4px) over more than 8px
+#   hits      a label box that touches any edge's path (1.5px of line either side), any edge's arrowhead (the 26px
+#             square at the end of every path), or another label
+GEOM_JS = """() => {
+  const E = [...document.querySelectorAll('.cv-edge')].map(p => ({ i: +p.dataset.i, id: p.dataset.from + ' > ' + p.dataset.to,
+    pts: p.dataset.pts.split(' ').map(s => s.split(',').map(Number)) }));
+  const segs = [];
+  E.forEach(e => { for (let k = 1; k < e.pts.length; k++) { const a = e.pts[k - 1], b = e.pts[k];
+    segs.push({ e: e.i, id: e.id, x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]), hz: Math.abs(a[1] - b[1]) < 0.01 }); } });
+  const overlaps = [];
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+    const s = segs[i], t = segs[j];
+    if (s.e === t.e || s.hz !== t.hz) continue;
+    const near = s.hz ? Math.abs(s.y0 - t.y0) < 4 : Math.abs(s.x0 - t.x0) < 4;
+    const len = s.hz ? Math.min(s.x1, t.x1) - Math.max(s.x0, t.x0) : Math.min(s.y1, t.y1) - Math.max(s.y0, t.y0);
+    if (near && len > 8) overlaps.push(s.id + '  vs  ' + t.id + '  (' + Math.round(len) + 'px at ' + (s.hz ? 'y=' + Math.round(s.y0) : 'x=' + Math.round(s.x0)) + ')');
+  }
+  const heads = E.map(e => { const p = e.pts[e.pts.length - 2], q = e.pts[e.pts.length - 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const cx = q[0] - (q[0] - p[0]) / l * 11, cy = q[1] - (q[1] - p[1]) / l * 11; return { e: e.i, id: e.id, x0: cx - 13, x1: cx + 13, y0: cy - 13, y1: cy + 13 }; });
+  const labels = [...document.querySelectorAll('.cv-elabel')].map(l => { const w = l.offsetWidth, h = l.offsetHeight, cx = parseFloat(l.style.left), cy = parseFloat(l.style.top);
+    return { e: +l.dataset.i, text: l.textContent, x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 }; });
+  const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  const hits = [];
+  labels.forEach((L, i) => {
+    segs.forEach(s => { if (hit(L, { x0: s.x0 - 1.5, x1: s.x1 + 1.5, y0: s.y0 - 1.5, y1: s.y1 + 1.5 })) hits.push('"' + L.text + '" on the path ' + s.id); });
+    heads.forEach(h => { if (hit(L, h)) hits.push('"' + L.text + '" on the arrowhead of ' + h.id); });
+    labels.forEach((M, j) => { if (j > i && hit(L, M)) hits.push('"' + L.text + '" on the label "' + M.text + '"'); });
+  });
+  return { overlaps: overlaps, hits: hits, nseg: segs.length, nlab: labels.length };
+}"""
+
+
+def check_geometry(page, label):
+    g = page.evaluate(GEOM_JS)
+    check(g["nseg"] > 0, f"{label}: {g['nseg']} edge segments and {g['nlab']} labels to look at")
+    check(not g["overlaps"], f"{label}: no two edge segments share a line for more than 8px ({len(g['overlaps'])} do: {g['overlaps'][:3]})")
+    check(not g["hits"], f"{label}: no label sits on another path, an arrowhead or a label ({len(g['hits'])} do: {g['hits'][:3]})")
+    return g
+
+
+def lane_offset(t, lane):
+    """[dx, dy] of a lane's box centre from the centre of the viewport, and the lane's left/top inside it."""
+    return t.ev("""(id) => { const l = document.querySelector('.cv-lane[data-cv-lane="' + id + '"]').getBoundingClientRect(), v = document.getElementById('cv-viewport').getBoundingClientRect();
+      return [Math.round(l.left + l.width / 2 - (v.left + v.width / 2)), Math.round(l.top + l.height / 2 - (v.top + v.height / 2)), Math.round(l.left - v.left), Math.round(l.top - v.top), Math.round(l.width), Math.round(l.height), Math.round(v.width), Math.round(v.height)]; }""", lane)
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="pb-canvas-")
     try:
@@ -196,11 +249,17 @@ def main():
             print("2 · ?view=canvas&flow=<id>")
             t = Tab(b, U + "?view=canvas&flow=settings").ready(0)
             t.settle(300)
-            geo = t.ev("""() => { const l = document.querySelector('.cv-lane[data-cv-lane="settings"]').getBoundingClientRect(), v = document.getElementById('cv-viewport').getBoundingClientRect();
-              const first = document.querySelector('.cv-lane[data-cv-lane="signup"]').getBoundingClientRect();
-              return { top: Math.round(l.top - v.top), left: Math.round(l.left - v.left), firstTop: Math.round(first.top - v.top), vh: v.height }; }""")
-            check(0 <= geo["top"] <= 80 and 0 <= geo["left"] <= 80, f"the board opens on that lane's top-left ({geo})")
-            check(geo["firstTop"] < 0, "…not on the first lane")
+            off = lane_offset(t, "settings")
+            check(abs(off[0]) <= 8 and abs(off[1]) <= 8, f"the board opens with that lane's box centred in the window (off by {off[0]}, {off[1]}; lane {off[4]}×{off[5]} in {off[6]}×{off[7]})")
+            check(lane_offset(t, "signup")[3] < 0, "…not on the first lane")
+            t.close()
+            t = Tab(b, U + "?view=canvas&flow=signup").ready(0)
+            t.settle(300)
+            off = lane_offset(t, "signup")
+            # a lane wider than the window at the readable floor (35%) cannot be centred sideways: it is held by its left edge, so its Start shows
+            check(abs(off[1]) <= 8 and 0 <= off[2] <= 80 and off[4] * 1 > off[6] * 0.9,
+                  f"a lane wider than the window is centred up-and-down and held by its left edge (off by {off[0]}, {off[1]}; left {off[2]})")
+            check(t.ev("() => { const s = document.querySelector('.cv-node--start[data-cv-lane=\"signup\"]').getBoundingClientRect(); return s.left > 0 && s.right < innerWidth; }"), "…so its Start is on screen")
             t.close()
             t = Tab(b, U + "?view=canvas&flow=nope").ready(1)
             check(t.ev("pbCvStats().lanes") == 2 and not t.errors, "an unknown flow id is ignored (the board still opens)")
@@ -465,8 +524,12 @@ def main():
             check(t.ev("document.querySelector('[data-cv-tree-screen=\"account\"]').classList.contains('is-active')"), "…and marks it")
             t.page.click('#proto-struct-panel [data-cv-tree-lane="signup"]')
             t.settle(900)
-            lt = t.ev("document.querySelector('.cv-lane[data-cv-lane=\"signup\"]').getBoundingClientRect().top - document.getElementById('cv-viewport').getBoundingClientRect().top")
-            check(0 <= lt <= 80, f"…and a flow pans to its lane ({lt:.0f}px from the top)")
+            off = lane_offset(t, "signup")
+            check(abs(off[1]) <= 8 and 0 <= off[2] <= 80, f"…and a flow pans to its lane, centred (off by {off[0]}, {off[1]}; left {off[2]})")
+            t.page.click('#proto-struct-panel [data-cv-tree-lane="settings"]')
+            t.settle(900)
+            off = lane_offset(t, "settings")
+            check(abs(off[0]) <= 8 and abs(off[1]) <= 8, f"…a lane that fits is centred both ways (off by {off[0]}, {off[1]})")
             t.page.keyboard.press("s")
             t.page.wait_for_selector("#pb-insp")
             cmp_ = t.ev("() => { const b = document.querySelector('#pb-insp [data-sbx-f=\"compare\"]'); return { off: b.disabled, why: b.title }; }")
@@ -496,10 +559,29 @@ def main():
             W, H = t.ev("[pbCvStats().W, pbCvStats().H]")
             check(abs(s_fit - min((vw[0] - 64) / W, (vw[1] - 64) / H)) < 0.01, f"F fits the whole board ({s_fit:.3f})")
             t.page.keyboard.press("0")
-            t.settle(500)
+            t.settle(600)
             check(abs(t.ev("pbCvStats().view.scale") - 1) < 0.01, "0 is 100%")
-            t.page.click("#cv-zoom-readout", force=True) if False else None
             check(t.ev("document.getElementById('cv-zoom-readout').textContent") == "100%", "the readout says so")
+            cap = t.ev("""() => { const n = document.querySelector('.cv-node--screen[data-cv-screen="dashboard"]'), v = document.getElementById('cv-viewport').getBoundingClientRect();
+              const f = n.querySelector('.cv-box').getBoundingClientRect(), c = n.querySelector('.cv-cap').getBoundingClientRect();
+              return { dx: Math.round(f.left + f.width / 2 - (v.left + v.width / 2)), capTop: Math.round(c.top - v.top), capBottom: Math.round(c.bottom - v.top) }; }""")
+            check(abs(cap["dx"]) <= 8 and cap["capTop"] >= 0, f"…centred on the frame last clicked (Dashboard: {cap['dx']}px off sideways), its caption below the top edge ({cap['capTop']}px)")
+            t.close()
+            # nothing clicked: the first frame of the lane nearest the middle of the window
+            t = Tab(b, U + "?view=canvas&role=admin").ready()
+            t.ev("() => { const S = PB_CV.S, P = S.lanes.settings; S.ctl.centerOn(P.x + P.w / 2, P.y + P.h / 2, 0.45, false); }")
+            t.settle(300)
+            t.page.keyboard.press("0")
+            t.settle(600)
+            check(abs(t.off_center("account")[0]) <= 8 and abs(t.ev("pbCvStats().view.scale") - 1) < 0.01,
+                  f"with nothing clicked, 0 lands on the first frame of the lane nearest the middle (Settings → Create Account, off by {t.off_center('account')})")
+            t.ev("() => { const S = PB_CV.S, P = S.lanes.signup; S.ctl.centerOn(P.x + P.w * 0.6, P.y + P.h / 2, 0.45, false); }")
+            t.settle(300)
+            t.page.keyboard.press("0")
+            t.settle(600)
+            check(abs(t.off_center("login")[0]) <= 8, f"…and from the other lane, Sign up → Login (off by {t.off_center('login')})")
+            t.close()
+            t = Tab(b, U + "?view=canvas&role=admin").ready()
             # typing is not a shortcut
             t.show("login", 0.6)
             s0 = t.ev("pbCvStats().view.scale")
@@ -521,8 +603,100 @@ def main():
                 check(not t.errors, f"…and no console errors ({t.errors[:2]})")
                 t.close()
 
-            # ── 14 · what survives ──────────────────────────────────────────────────────────────────
-            print("14 · the view survives a repaint, a tab and a narrow window")
+            # ── 14 · edges leave room ───────────────────────────────────────────────────────────────
+            print("14 · every edge has its own line; no label sits on another line or an arrowhead")
+            t = Tab(b, U + "?view=canvas&role=admin").ready()
+            check_geometry(t.page, "the Sign up / Settings board")
+            check(not t.errors, f"no console errors ({t.errors[:2]})")
+            t.close()
+            fx_dir = os.path.join(ROOT, "fixtures", "flows")
+            fx_html = os.path.join(tmp, "fx.html")
+            if os.path.exists(os.path.join(fx_dir, "registry.json")):
+                render.render_file(os.path.join(fx_dir, "registry.json"), PROTO, fx_html)
+                t = Tab(b, "file://" + fx_html + "?view=canvas&role=admin").ready()
+                g = check_geometry(t.page, "fixtures/flows")
+                # the repro: 100%, the strips below Login and Dashboard
+                for name, dx in (("login", 200), ("dashboard", -200)):
+                    t.ev("([n, dx]) => { const S = PB_CV.S, x = S.nodes[n]; S.ctl.centerOn(x.cx + dx, x.rowBottom + 40, 1, false); }", [name, dx])
+                    t.settle(300)
+                    strip = t.ev("""(n) => { const v = document.getElementById('cv-viewport').getBoundingClientRect(), box = document.querySelector('.cv-node--screen[data-cv-screen="' + n + '"] .cv-box').getBoundingClientRect();
+                      const lab = [...document.querySelectorAll('.cv-elabel')].map(l => l.getBoundingClientRect()).filter(r => r.bottom > box.bottom && r.top < box.bottom + 400);
+                      const pills = [...document.querySelectorAll('.cv-node--end, .cv-node--exit')].map(e => e.getBoundingClientRect()).filter(r => r.top > box.bottom && r.top < box.bottom + 400);
+                      return { labels: lab.length, pills: pills.length, inside: lab.every(r => r.left >= v.left && r.right <= v.right) }; }""", name)
+                    check(strip["pills"] >= 2 and strip["labels"] >= 1, f"at 100% the strip below {name.title()} shows its End and exit boxes with their labels ({strip})")
+                t.close()
+            t = Tab(b, "file://" + none_html + "?view=canvas&role=admin").ready()
+            check_geometry(t.page, "the Unassigned lane (no flows)")
+            t.close()
+
+            # ── 15 · a link to a screen the role cannot see ─────────────────────────────────────────
+            print("15 · a link to a screen the role cannot see does what the single view does")
+            # wireProtoNav refuses a data-nav to a screen the role may not see — without a word, and without moving.
+            # The canvas inherits that handler, so it matches: nothing moves, no toast, no jump, no error.
+            t = Tab(b, U)    # role: member (the default); Create Account is admin-only
+            t.page.wait_for_selector("#proto-frame-wrap")
+            t.page.click('#proto-frame [data-nav="account"]')
+            t.settle(400)
+            single = t.ev("() => ({ screen: state.protoScreenId, toast: !!document.querySelector('#pb-ui-toast.is-on'), pb: !!document.querySelector('#proto-toast-wrap .proto-toast') })")
+            check(single == {"screen": "login", "toast": False, "pb": False}, f"single view: the link does nothing and says nothing ({single})")
+            t.close()
+            t = Tab(b, U + "?view=canvas").ready()
+            t.show("login", 0.5)
+            v0 = t.ev("pbCvStats().view")
+            t.page.click('.cv-node--screen[data-cv-screen="login"] [data-nav="account"]')
+            t.settle(500)
+            canvas = t.ev("() => ({ screen: state.protoScreenId, toast: !!document.querySelector('#pb-ui-toast.is-on'), pb: !!document.querySelector('#proto-toast-wrap .proto-toast'), back: document.getElementById('cv-back').hidden })")
+            v1 = t.ev("pbCvStats().view")
+            check(canvas == {"screen": "login", "toast": False, "pb": False, "back": True} and abs(v0["tx"] - v1["tx"]) < 1 and abs(v0["ty"] - v1["ty"]) < 1 and not t.errors,
+                  f"canvas: the same — the board stays where it is, no Back chip, no error ({canvas})")
+            t.close()
+
+            # ── 16 · captions and rings ─────────────────────────────────────────────────────────────
+            print("16 · a caption is never covered by a ring, and never cut off at the top")
+            t = Tab(b, U + "?view=canvas&role=admin").ready()
+            ring = t.ev("""() => { const n = document.querySelector('.cv-node--screen[data-cv-screen="login"]'), box = n.querySelector('.cv-box'), cap = n.querySelector('.cv-cap');
+              const a = getComputedStyle(n, '::after'), b = getComputedStyle(box, '::after');
+              const nr = n.getBoundingClientRect(), cr = cap.getBoundingClientRect();
+              return { onNode: a.content !== 'none' && a.top === '-8px' && a.left === '-8px', onBox: b.content !== 'none' && b.content !== 'normal', capInside: cr.top >= nr.top - 0.5 && cr.bottom <= nr.bottom }; }""")
+            check(ring["onNode"] and not ring["onBox"] and ring["capInside"], f"the ring is drawn round the whole node (caption included), not over the frame's top edge ({ring})")
+            t.show("dashboard", 0.6)
+            t.ev("() => pbCvPan('dashboard', { scale: 1, instant: true })")
+            t.settle(300)
+            cap = t.ev("""() => { const v = document.getElementById('cv-viewport').getBoundingClientRect(), c = document.querySelector('.cv-node--screen[data-cv-screen="dashboard"] .cv-cap').getBoundingClientRect();
+              return [Math.round(c.top - v.top), Math.round(v.bottom - c.bottom)]; }""")
+            check(cap[0] >= 0 and cap[1] >= 0, f"at 100% a screen taller than the window is held by its top, caption visible ({cap[0]}px below the top edge)")
+            for sid in ("login", "dashboard", "account"):
+                t.ev("(id) => pbCvPan(id, { scale: 1, instant: true })", sid)
+                t.settle(120)
+                c = t.ev("""(id) => { const v = document.getElementById('cv-viewport').getBoundingClientRect(), c = document.querySelector('.cv-node--screen[data-cv-screen="' + id + '"] .cv-cap').getBoundingClientRect(); return c.top - v.top; }""", sid)
+                check(c >= 0, f"…{sid} too ({c:.0f}px)")
+            t.close()
+
+            # ── 17 · the first view ─────────────────────────────────────────────────────────────────
+            print("17 · the board opens readable, with something live; F still fits everything")
+            t = Tab(b, U + "?view=canvas&role=admin").ready()
+            t.settle(400)
+            st = t.ev("pbCvStats()")
+            fit = t.ev("() => Math.min((document.getElementById('cv-viewport').clientWidth - 64) / pbCvStats().W, (document.getElementById('cv-viewport').clientHeight - 64) / pbCvStats().H)")
+            check(fit < 0.35, f"(the whole board fits only at {fit * 100:.0f}% — below the 35% where frames stop being live)")
+            check(abs(st["view"]["scale"] - max(fit, 0.35)) < 0.005 and st["live"] >= 1, f"it opens at max(fit, 35%) = {st['view']['scale'] * 100:.0f}%, with {st['live']} live frame(s)")
+            start = t.ev("() => { const s = document.querySelector('.cv-node--start').getBoundingClientRect(), v = document.getElementById('cv-viewport').getBoundingClientRect(); return [Math.round(s.left - v.left), Math.round(s.top - v.top), s.right <= v.right, s.bottom <= v.bottom]; }")
+            check(start[0] >= 0 and start[1] >= 0 and start[2] and start[3], f"…held on the first lane's Start, which is on screen ({start})")
+            t.page.keyboard.press("f")
+            t.settle(500)
+            check(t.ev("pbCvStats().view.scale") < 0.35 and t.ev("pbCvStats().live") == 0, "F still fits the whole board")
+            t.close()
+            # a board that is readable whole opens whole
+            tiny = [{"id": "solo", "name": "Solo", "entry": "login", "screens": ["login", "dashboard", "account"], "ends": [{"id": "x", "label": "Done", "from": "account"}]}]
+            small, _ = fixture(tmp, "small", tiny)
+            t = Tab(b, "file://" + small + "?view=canvas&device=mobile", w=1800, h=1100).ready()
+            t.settle(400)
+            fit = t.ev("() => Math.min((document.getElementById('cv-viewport').clientWidth - 64) / pbCvStats().W, (document.getElementById('cv-viewport').clientHeight - 64) / pbCvStats().H)")
+            check(fit >= 0.35 and abs(t.ev("pbCvStats().view.scale") - fit) < 0.01, f"…a board that is readable whole opens whole ({fit * 100:.0f}%)")
+            t.close()
+
+            # ── 18 · what survives ──────────────────────────────────────────────────────────────────
+            print("18 · the view survives a repaint, a tab and a narrow window")
             t = Tab(b, U + "?view=canvas&role=admin").ready()
             t.show("dashboard", 0.7)
             t.page.mouse.move(700, 500)
@@ -550,8 +724,8 @@ def main():
             check(box[0] == 390 and box[1] > 600 and box[2] <= 390 and not t.errors, f"at 390 px the board fills the window and the page does not scroll sideways ({box}, {t.errors[:1]})")
             t.close()
 
-            # ── 15 · the official fixture ───────────────────────────────────────────────────────────
-            print("15 · fixtures/flows (read only): the same rules, from its own registry")
+            # ── 19 · the official fixture ───────────────────────────────────────────────────────────
+            print("19 · fixtures/flows (read only): the same rules, from its own registry")
             fx_dir = os.path.join(ROOT, "fixtures", "flows")
             if os.path.exists(os.path.join(fx_dir, "registry.json")):
                 fx = json.load(open(os.path.join(fx_dir, "registry.json"), encoding="utf-8"))
@@ -607,8 +781,8 @@ def main():
             else:
                 print("  - SKIPPED (fixtures/flows is not there)")
 
-            # ── 16 · structure of the source ────────────────────────────────────────────────────────
-            print("16 · one CSS section, one JS section")
+            # ── 20 · structure of the source ────────────────────────────────────────────────────────
+            print("20 · one CSS section, one JS section")
             src = open(PROTO, encoding="utf-8").read()
             style_end = src.index("</style>")
             css_head = [m.start() for m in re.finditer(r"FLOW CANVAS — the Prototype tab's \"Canvas\" view", src[:style_end])]
