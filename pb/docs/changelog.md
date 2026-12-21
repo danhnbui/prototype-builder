@@ -2,6 +2,21 @@
 
 All notable changes to Product Builder. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [3.5.0] — 2026-12-21
+
+- **Pick and Spacing inside a framed real app.** A screen that frames the project's own front end (another
+  origin, e.g. a Vite dev server) could not be measured: the browser keeps the documents apart, so the bar's
+  tools turned on and saw nothing. The preview now serves `/__pb/frame-agent.js`; the app loads it in dev
+  builds when it is framed (snippet in `template/frame-agent.js`), and the bar's Pick and Spacing reach it over
+  the existing postMessage relay. Pick names the React component chain under the pointer and a click copies
+  `route › Component › … (tag.class)` without operating the app; Spacing draws margin, padding, gap and free
+  space. I, M and Esc inside the app keep the bar's buttons in step.
+- **Frame proxy: no app code needed.** With `frame-proxy.json` next to the registry
+  (`{"target": "http://localhost:5174", "port": 5180}`) or `--frame-proxy`, /pb:preview serves the app through a
+  second local port, adds the frame agent to every HTML page, tunnels the HMR websocket, and the prototype
+  points its frames there. The app is then on a new origin (`http://localhost:5180`): its backend's dev CORS /
+  sign-in allowlist must include it.
+
 ## [3.4.0] — 2026-12-21
 
 *The Prototype tab gets a second view: every user flow on one board, with live screens. And the laptop window
