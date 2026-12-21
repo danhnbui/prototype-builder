@@ -13072,6 +13072,29 @@
        is a tool name and a boolean, so the target origin is '*' (a frame's origin is not known here and a
        wrong one would silently drop the message). A page that embeds a frame must give it
        allow="clipboard-write", or Pick's click inside the frame cannot copy. */
+    /* Frame proxy: when /pb:preview serves the project's app through itself (frame-proxy.json), every frame
+       that points at the app is pointed at the proxy instead, whose pages carry the frame agent. Done as each
+       frame is inserted, so the app's own address barely starts loading. */
+    (function pbFrameProxyWire() {
+      var fp = window.PB_PREVIEW && window.PB_PREVIEW.frameProxy;
+      if (!fp || !fp.from || !fp.to) return;
+      var fix = function (f) {
+        var s = f.getAttribute('src');
+        if (s && s.indexOf(fp.from) === 0 && /^[\/?#]|^$/.test(s.charAt(fp.from.length))) f.setAttribute('src', fp.to + s.slice(fp.from.length));
+      };
+      var scan = function (root) {
+        if (root.nodeType !== 1) return;
+        if (root.tagName === 'IFRAME') fix(root);
+        Array.prototype.forEach.call(root.querySelectorAll ? root.querySelectorAll('iframe[src]') : [], fix);
+      };
+      scan(document.documentElement);
+      new MutationObserver(function (list) {
+        list.forEach(function (m) {
+          if (m.type === 'attributes') fix(m.target);
+          else Array.prototype.forEach.call(m.addedNodes, scan);
+        });
+      }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
+    })();
     var pbRelaySkip = null, pbRelayAsked = [];
     function pbRelayTools() { return ['pick', 'spacing']; }
     function pbRelayOn(tool) { return tool === 'pick' ? !!pbPickOn : !!pbSpacingOn; }

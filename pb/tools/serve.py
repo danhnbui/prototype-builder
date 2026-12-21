@@ -101,6 +101,7 @@ import stat as _stat
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # import sibling render.py
 import render
+import frame_proxy  # the app a screen frames, served through a second port with pb's frame agent
 import explore  # /pb:explore's manifests — served at /explore/<target> on this same port
 import browser as pbbrowser  # the per-user 0700 folder check, for the managed-preview records
 # slice.py is the registry's one write path for a targeted patch. Imported by name through
@@ -2285,6 +2286,13 @@ def main():
                       help="print this registry's preview URL and pid; if no server is running, start one in the "
                            "background first (kept to $PB_PREVIEW_MAX, default 6, at once — the longest-idle one with "
                            "no tab open makes room). Safe to run again and again: exit 0 running / started, 3 could not start")
+    ap.add_argument("--frame-proxy", default=None, metavar="ORIGIN",
+                    help="serve the app a screen frames (e.g. http://localhost:5174) through a second local port and "
+                         "add pb's frame agent to its pages, so Pick and Spacing work inside it with no app code "
+                         "(default: frame-proxy.json next to the registry, if any)")
+    ap.add_argument("--frame-proxy-port", type=int, default=None, metavar="PORT",
+                    help="the frame proxy's port (default: frame-proxy.json's, else 5180); the app is then reached "
+                         "at http://localhost:PORT, which its backend's CORS / sign-in allowlist must accept")
     ap.add_argument("--json", action="store_true", help="with --status / --stop / --ensure: print one JSON object")
     ap.add_argument("--managed", action="store_true", help=argparse.SUPPRESS)   # internal: set by explore._start_server
     args = ap.parse_args()
@@ -2325,6 +2333,10 @@ def main():
             given += ["--debounce-ms", str(args.debounce_ms)]
         if args.write:
             given.append("--write")
+        if args.frame_proxy:
+            given += ["--frame-proxy", args.frame_proxy]
+        if args.frame_proxy_port is not None:
+            given += ["--frame-proxy-port", str(args.frame_proxy_port)]
         sys.exit(cmd_ensure(reg_path, args.json, given))
 
     # Paths are absolute now, so it's safe to anchor cwd to a dir we can read. A sandboxed
@@ -2372,6 +2384,19 @@ def main():
                             else "off (in-memory preview; --write to update prototype.html)"))
     log("  idle exit %s" % ("after %g min with no tab open and no request (--idle-exit 0 keeps it running)" % args.idle_exit
                             if args.idle_exit else "off (--idle-exit MINUTES to stop it when forgotten)"))
+    try:
+        fp_cfg = frame_proxy.load_config(os.path.dirname(reg_path), args.frame_proxy, args.frame_proxy_port)
+    except ValueError as e:
+        fp_cfg = None
+        log("  frames    ✗ frame proxy off: %s" % e)
+    if fp_cfg:
+        try:
+            _fp_srv, fp_origin = frame_proxy.start(fp_cfg, os.path.normpath(os.path.join(here, "..", "template", "frame-agent.js")))
+            PREVIEW_API["frameProxy"] = {"from": fp_cfg["target"], "to": fp_origin}
+            log("  frames    %s served at %s with Pick and Spacing (frame-proxy.json); its backend must allow that origin"
+                % (fp_cfg["target"], fp_origin))
+        except OSError as e:
+            log("  frames    ✗ frame proxy off: port %d is busy (%s)" % (fp_cfg["port"], e))
     if host_warning(args.host, Handler.hosts):
         log(host_warning(args.host, Handler.hosts))
     elif args.allow_host:
