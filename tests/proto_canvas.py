@@ -622,7 +622,7 @@ def main():
                     strip = t.ev("""(n) => { const v = document.getElementById('cv-viewport').getBoundingClientRect(), box = document.querySelector('.cv-node--screen[data-cv-screen="' + n + '"] .cv-box').getBoundingClientRect();
                       const lab = [...document.querySelectorAll('.cv-elabel')].map(l => l.getBoundingClientRect()).filter(r => r.bottom > box.bottom && r.top < box.bottom + 400);
                       const pills = [...document.querySelectorAll('.cv-node--end, .cv-node--exit')].map(e => e.getBoundingClientRect()).filter(r => r.top > box.bottom && r.top < box.bottom + 400);
-                      return { labels: lab.length, pills: pills.length, inside: lab.every(r => r.left >= v.left && r.right <= v.right) }; }""", name)
+                      return { labels: lab.length, pills: pills.length }; }""", name)
                     check(strip["pills"] >= 2 and strip["labels"] >= 1, f"at 100% the strip below {name.title()} shows its End and exit boxes with their labels ({strip})")
                 t.close()
             t = Tab(b, "file://" + none_html + "?view=canvas&role=admin").ready()

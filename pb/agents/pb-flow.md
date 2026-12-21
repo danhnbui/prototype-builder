@@ -30,6 +30,9 @@ categorized test checklist — worn as the QA hat, not just a diagram.
 - **`content.strings[]`** — when a task's `slice` is `content`: the wording deck `/pb:plan` §6 describes, drawn
   from the stories it owns. It appends and rewrites nothing, and uses `content.terms[]` as written.
 
+It also owns **`flow.flows[]`** (`/pb:plan` §4e): entry, screens, decisions, ends and exits per flow, valid under
+R-FLOWS before it writes, with the combined `mermaid` generated from it.
+
 It keeps the wireflow and the wired `data-nav`/`data-go` targets in agreement. One writer per slice: under
 orchestration it **returns the `flow` patch**; the coordinator serializes writes and renders once per wave.
 

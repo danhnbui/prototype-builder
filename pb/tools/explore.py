@@ -1091,6 +1091,34 @@ def _archive(base_dir, man, status):
     return dest
 
 
+def _seed_flows(reg):
+    """Seed flow.flows[] from ia.jobs[].screens[] — only when it is missing or empty (a non-empty list is
+    the user's and is never touched). One flow per job that still has screens: id from the job id, name
+    from its `want`, entry = first screen, an end "done" at the last. A screen is placed once (the first
+    job to claim it). Returns the number of flows written."""
+    flow = reg.setdefault("flow", {})
+    if flow.get("flows"):
+        return 0
+    flows, placed = [], set()
+    for job in (reg.get("ia") or {}).get("jobs") or []:
+        if not isinstance(job, dict) or not job.get("id"):
+            continue
+        screens = []
+        for sid in job.get("screens") or []:
+            if sid not in placed and sid not in screens:
+                screens.append(sid)
+        if not screens:
+            continue
+        placed.update(screens)
+        flows.append({"id": job["id"], "name": job.get("want") or job["id"], "jobs": [job["id"]],
+                      "entry": screens[0], "screens": screens,
+                      "ends": [{"id": "done", "label": "Done", "from": screens[-1]}]})
+    if flows:
+        flow["flows"] = flows
+        flow.setdefault("canvas", {"layout": "auto"})
+    return len(flows)
+
+
 def _promote_ia(reg_path, man, slot, force=False, why=""):
     """Write the picked grouping into the IA slice — the authored half only. Membership and
     edges stay derived; planned screens are built later by /pb:plan → /pb:build.
@@ -1131,6 +1159,7 @@ def _promote_ia(reg_path, man, slot, force=False, why=""):
                     added[job["id"]] = new
             ia["layers"] = [dict(l) for l in struct.get("layers") or [] if isinstance(l, dict)]
             ia["populated"] = True
+            seeded = _seed_flows(reg)
             hub = (struct.get("hub") or {}).get("component")
             note = ""
             if hub:
@@ -1145,7 +1174,7 @@ def _promote_ia(reg_path, man, slot, force=False, why=""):
     archived = _archive(base_dir, man, "promoted")
     structures = os.path.join(base_dir, EXPLORE_DIR, "_closed", man["target"])
     return {"promoted": slot, "mode": "ia", "jobs": added, "layers": len(ia["layers"]),
-            "navHub": hub or None, "note": note, "files": [os.path.basename(reg_path)],
+            "navHub": hub or None, "flowsSeeded": seeded, "note": note, "files": [os.path.basename(reg_path)],
             "backup": os.path.relpath(backup, base_dir), "archived": os.path.relpath(archived, base_dir),
             "structure": os.path.relpath(os.path.join(structures, slot + ".ia.json"), base_dir),
             "drift": [], "problems": problems}
