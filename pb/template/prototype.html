@@ -2357,11 +2357,16 @@
     .proto-fit:not(.is-fitted) .proto-pair-box,
     .proto-fit:not(.is-fitted) .proto-pair,
     .proto-fit:not(.is-fitted) .proto-frame-slot { min-width:0; max-width:100%; }
-    .proto-fit:not(.is-fitted) .proto-frame-slot { flex:0 1 auto; }
-    /* Laptop and monitor keep their TRUE size (never scaled, real fonts) and fill the stage, with no margin: its full
-       height, and its full width up to the device's own (1280 / 1920) — beyond that the window is centred at the
-       device width. So below the device width the window follows the viewport and the product reflows (its container
-       queries answer the frame). The user's ruling: a margin round a laptop or monitor window is not wanted. */
+    .proto-fit:not(.is-fitted) .proto-pair-box { flex:1 1 auto; }
+    .proto-fit:not(.is-fitted) .proto-pair { width:100%; }
+    .proto-fit:not(.is-fitted) .proto-frame-slot { flex:1 1 auto; }
+    /* FULL-SCREEN RULE (the user's ruling, restated 2026-12-21 after it regressed again): a laptop or monitor window
+       fills the WHOLE stage — its full width and full height, at every viewport size, with no margin on any side.
+       It is never capped at the device's nominal width (1280 / 1920) and never centred with gutters beside it: that
+       cap is what kept bringing the margins back on any screen wider than 1280px. Real fonts, never scaled; the
+       product reflows because its container queries answer the frame. 1280 / 1920 survive only as the frame's
+       accessible name and as the size compare mode draws. Guarded by tests/proto_fullscreen.py — do not
+       reintroduce width:<device>px on a single laptop/monitor frame. */
     .proto-fit.is-compare, .proto-fit.is-compare .proto-pair-box,
     .proto-fit.is-compare .proto-pair, .proto-fit.is-compare .proto-frame-slot { height:auto; }
     /* color-scheme: light — everything inside the frame (the browser/app mock and the product)
@@ -5666,7 +5671,7 @@
       return `<div class="proto-frame-slot">
           <div class="proto-frame proto-frame--${deviceId} proto-shell--${shell}" id="proto-frame-wrap${sfx}"
                role="group" aria-label="${pbEscape(d.label)} · ${d.w} × ${d.h}"
-               style="width:${d.w}px${compare || isDevice ? '' : ';max-width:100%'}${wrapH}">
+               style="width:${compare || isDevice ? d.w + 'px' : '100%'}${wrapH}">
             ${protoChrome(shell, deviceId, sel, meta, slot)}
             <div class="proto-screen pb-product" id="proto-frame${sfx}" style="${scrH}">${body}</div>
           </div>
@@ -5828,8 +5833,8 @@
     // the whole frame is visible without scrolling (tall phones/tablets included). Clicks still map
     // correctly through the CSS transform. Collapses the wrapper height to the scaled height.
     function fitProtoFrame() {
-      // Laptop and monitor render at TRUE size (no scale): fonts are real, the width is responsive
-      // (width:<device>px; max-width:100%) and the frame fills the stage's height with no margin,
+      // Laptop and monitor render at TRUE size (no scale): fonts are real, and the frame fills the
+      // WHOLE stage, width:100% and height:100%, with no margin and no device-width cap,
       // its content scrolling inside. A phone or a tablet is a DEVICE — an object — so it is fitted WHOLE:
       // one transform, never past 1:1, leaving a 32px inset on every side (24px when the stage is
       // under 900px tall) so the frame never touches the bar. Compare mode fits the PAIR the same
