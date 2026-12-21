@@ -2,6 +2,43 @@
 
 All notable changes to Product Builder. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [3.4.0] — 2026-12-21
+
+*The Prototype tab gets a second view: every user flow on one board, with live screens. And the laptop window
+fills the screen again, this time with a test that keeps it that way.*
+
+- **Canvas view (Sandbox → View: Prototype | Canvas).** Each flow is a lane: a Start node, the flow's screens
+  left to right as live frames, decision diamonds with their branch labels, one or more labelled End nodes, and
+  dashed exit boxes for the places the flow hands off to another flow. Clicking a link inside a frame pans to the
+  screen it opens; clicking an exit box jumps to the other flow and shows a Back chip. Frames take the Sandbox
+  device and chrome, so phone and tablet keep their bezels. Layout is automatic, and each arrow gets its own port
+  and channel so no two lines or labels sit on top of each other. Deep link `?view=canvas[&flow=<id>]`; keys
+  V (switch view), F (fit the board), 0 (100% on the last screen you clicked).
+- **Fast with many screens.** Only frames in view hold live content, at most 12 at a time and none below 35%
+  zoom; the rest show a light placeholder. A 40-screen board draws in under 10 ms.
+- **Flows are data: `flow.flows[]` (schema 15).** Each flow has an id, a name, an entry screen, its screens in
+  order, decisions, ends and exits. A screen lives in one home flow; other flows reach it through an exit box.
+  Arrows between screens are never stored: they come from the screens' real links, so they cannot drift.
+  Documented in `pb/docs/canon.md` § Flows.
+- **Who writes it.** `/pb:clarify`'s IA promote seeds one flow per job when the list is empty; `/pb:plan --flow`
+  §4e authors entries, decisions, ends and exits; `/pb:build` keeps the screen ids in step.
+- **Lint.** `R-FLOWS` (error) catches an id that does not resolve, a screen in two flows, a flow with no entry or
+  no end, a duplicate id. `R-FLOWS-GAP` (advisory, never blocks) reports a link that leaves a flow with no exit,
+  a screen in no flow, and a flow whose entry reaches no end.
+- **Links written as props are found.** `logic_extract.py` now reads `dataNav` / `dataGo` element props as
+  navigation edges. They were missed before, so the IA site map and the new canvas showed too few links.
+- **Fix: the laptop and monitor window fills the whole stage.** It was capped at the device width (1280 / 1920px)
+  and sat centred with dark gutters on any wider screen, a regression that had come back more than once. It now
+  fills the stage at every size; tablet, phone and Compare keep their real device sizes.
+  `tests/proto_fullscreen.py` guards it.
+
+### Upgrading
+
+Run `/pb:update-version` (dry run first, then `--apply`): migration 0013 moves the registry from schema 14 to 15.
+It adds `flow.flows` and `flow.canvas`, and if your project has an approved IA it seeds one flow per job from
+`ia.jobs[].screens[]`. Then run `/pb:plan --flow` to add each flow's decisions, ends and exits. Without flows the
+Canvas view still works: every screen shows in one "Unassigned" lane.
+
 ## [3.3.0] — 2026-11-21
 
 *Two optional registry fields the design-system site reads. A project without them renders exactly as before.*
