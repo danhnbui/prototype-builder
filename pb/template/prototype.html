@@ -3673,18 +3673,18 @@
     .cv-lane { position: absolute; box-sizing: border-box; pointer-events: none; border: var(--pb-hair-w) solid var(--pb-hair);
       border-radius: var(--pb-r-lg); background: color-mix(in srgb, var(--pb-surface) 55%, transparent); }
     .cv-lane.is-hl { border-color: var(--pb-info); box-shadow: 0 0 0 6px color-mix(in srgb, var(--pb-info) 35%, transparent); }
-    .cv-lane-h { position: absolute; left: 64px; top: 0; height: 72px; display: flex; align-items: center; gap: 20px; white-space: nowrap; }
-    .cv-lane-t { margin: 0; font: var(--pb-w-bold) 34px/1.2 var(--pb-font); color: var(--pb-ink); }
-    .cv-lane-m { font: var(--pb-w-reg) 20px/1.2 var(--pb-font); color: var(--pb-ink-3); }
-    .cv-lane-hint { position: absolute; left: 64px; top: 72px; margin: 0; font: var(--pb-w-reg) 22px/1.4 var(--pb-font); color: var(--pb-ink-2); }
+    .cv-lane-h { position: absolute; left: 64px; top: 0; height: 88px; display: flex; align-items: center; gap: 24px; white-space: nowrap; }
+    .cv-lane-t { margin: 0; font: var(--pb-w-bold) 44px/1.2 var(--pb-font); color: var(--pb-ink); }
+    .cv-lane-m { font: var(--pb-w-reg) 26px/1.2 var(--pb-font); color: var(--pb-ink-3); }
+    .cv-lane-hint { font: var(--pb-w-reg) 26px/1.4 var(--pb-font); color: var(--pb-ink-2); }
     .cv-lane-hint code { font-family: var(--pb-mono); font-size: .92em; background: var(--pb-wash); border: var(--pb-hair-w) solid var(--pb-hair);
       border-radius: var(--pb-r); padding: 0 var(--pb-s1); color: var(--pb-ink); }
-    .cv-lane-empty { position: absolute; left: 64px; top: 80px; margin: 0; font: var(--pb-w-reg) 22px/1.4 var(--pb-font); color: var(--pb-warn); }
+    .cv-lane-empty { font: var(--pb-w-reg) 26px/1.4 var(--pb-font); color: var(--pb-warn); }
     /* edges sit under every node and every lane's contents; labels sit over them */
     .cv-edges { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
-    .cv-edge { fill: none; stroke: var(--pb-edge-def); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-    .cv-edge--back { stroke-dasharray: 10 8; }
-    .cv-edge--exit { stroke: var(--pb-ink-3); stroke-dasharray: 3 8; }
+    .cv-edge { fill: none; stroke: var(--pb-edge-def); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+    .cv-edge--back { stroke-dasharray: 12 10; }
+    .cv-edge--exit { stroke: var(--pb-ink-3); stroke-dasharray: 4 10; }
     .cv-edge--yes { stroke: var(--pb-edge-yes); }
     .cv-edge--no { stroke: var(--pb-edge-no); }
     .cv-arrow { fill: var(--pb-edge-def); }
@@ -3693,14 +3693,14 @@
     .cv-arrow--exit { fill: var(--pb-ink-3); }
     .cv-elabel { position: absolute; transform: translate(-50%, -50%); padding: 2px 12px; border-radius: var(--pb-r-pill); white-space: nowrap;
       background: var(--pb-canvas-bg); border: var(--pb-hair-w) solid var(--pb-hair); pointer-events: none;
-      font: var(--pb-w-bold) 15px/1.4 var(--pb-font); color: var(--pb-edge-label); }
+      font: var(--pb-w-bold) 20px/1.4 var(--pb-font); color: var(--pb-edge-label); }
     .cv-elabel--yes { color: var(--pb-edge-yes); }
     .cv-elabel--no { color: var(--pb-edge-no); }
     .cv-node { position: absolute; box-sizing: border-box; pointer-events: auto; }
-    .cv-cap { height: 36px; display: flex; align-items: center; gap: 12px; padding: 0 4px; white-space: nowrap; overflow: hidden;
-      font: var(--pb-w-bold) 20px/1 var(--pb-font); color: var(--pb-ink); }
-    .cv-cap-id { font: var(--pb-w-reg) 16px/1 var(--pb-mono); color: var(--pb-ink-3); }
-    .cv-cap .ia-dot { width: 12px; height: 12px; margin-right: 0; }
+    .cv-cap { height: 44px; display: flex; align-items: center; gap: 14px; padding: 0 4px; white-space: nowrap; overflow: hidden;
+      font: var(--pb-w-bold) 28px/1 var(--pb-font); color: var(--pb-ink); }
+    .cv-cap-id { font: var(--pb-w-reg) 20px/1 var(--pb-mono); color: var(--pb-ink-3); }
+    .cv-cap .ia-dot { width: 14px; height: 14px; margin-right: 0; }
     .cv-box { position: relative; width: 100%; contain: layout; }
     /* the ring a highlight or a pulse draws is an overlay of the box, so no frame has to change to wear it */
     .cv-box::after { content: ''; position: absolute; inset: -8px; border-radius: var(--pb-r-lg); pointer-events: none; box-shadow: 0 0 0 0 transparent; }
@@ -3720,17 +3720,17 @@
     .cv-ph-note { font: var(--pb-w-reg) 26px/1.3 var(--pb-font); color: var(--pb-warn); }
     .cv-node--denied .cv-ph { background: var(--pb-warn-bg); border-color: var(--pb-warn); }
     /* Start · End · decision · exit */
-    .cv-pill { display: flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; height: 44px; padding: 0 20px;
+    .cv-pill { display: flex; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; height: 56px; padding: 0 24px;
       border-radius: var(--pb-r-pill); white-space: nowrap; overflow: hidden; border: 2px solid var(--pb-node-start-stroke);
-      background: var(--pb-node-start-fill); color: var(--pb-node-start-text); font: var(--pb-w-bold) 18px/1 var(--pb-font); }
-    .cv-pill-k { font-size: 12px; text-transform: uppercase; letter-spacing: var(--pb-track); opacity: .75; }
+      background: var(--pb-node-start-fill); color: var(--pb-node-start-text); font: var(--pb-w-bold) 24px/1 var(--pb-font); }
+    .cv-pill-k { font-size: 15px; text-transform: uppercase; letter-spacing: var(--pb-track); opacity: .75; }
     .cv-pill-t { overflow: hidden; text-overflow: ellipsis; }
-    .cv-decision { display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0 30px; text-align: center;
-      background: var(--pb-node-decision-fill); color: var(--pb-node-decision-text); font: var(--pb-w-bold) 15px/1.2 var(--pb-font);
+    .cv-decision { display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0 38px; text-align: center;
+      background: var(--pb-node-decision-fill); color: var(--pb-node-decision-text); font: var(--pb-w-bold) 18px/1.2 var(--pb-font);
       clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); overflow: hidden; }
-    .cv-exit { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 44px; padding: 0 16px; margin: 0; text-align: left;
+    .cv-exit { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 56px; width: 100%; padding: 0 20px; margin: 0; text-align: left;
       border: 2px dashed var(--pb-hair-2); border-radius: var(--pb-r-md); background: var(--pb-surface); color: var(--pb-ink-2); cursor: pointer;
-      font: var(--pb-w-bold) 16px/1.2 var(--pb-font); white-space: nowrap; overflow: hidden; }
+      font: var(--pb-w-bold) 20px/1.2 var(--pb-font); white-space: nowrap; overflow: hidden; }
     .cv-exit > span { overflow: hidden; text-overflow: ellipsis; }
     .cv-exit:hover { border-color: var(--pb-ink); color: var(--pb-ink); }
     .cv-exit:focus-visible { outline: 3px solid var(--pb-info); outline-offset: 2px; }
@@ -12883,15 +12883,15 @@
           var k = s == null ? scale : clampS(s);
           ctl.set(k, -(cx - contentW / 2) * k, -(cy - contentH / 2) * k, animate);
         },
-        // a stage rectangle, as large as o.floor..o.ceil allow; an axis it overflows is anchored at its start
+        // a stage rectangle, as large as o.floor..o.ceil allow; an axis it overflows (or every axis, with o.anchor) is anchored at its start
         showRect: function (x, y, w, h, o) {
           o = o || {};
           var vw = viewport.clientWidth, vh = viewport.clientHeight, pad = o.pad == null ? 32 : o.pad;
           var k = Math.min((vw - pad * 2) / w, (vh - pad * 2) / h);
           k = clampS(Math.max(o.floor || 0, Math.min(o.ceil || maxS, k)));
           var nx = -((x + w / 2) - contentW / 2) * k, ny = -((y + h / 2) - contentH / 2) * k;
-          if (w * k > vw - pad * 2) nx = pad - vw / 2 - (x - contentW / 2) * k;
-          if (h * k > vh - pad * 2) ny = pad - vh / 2 - (y - contentH / 2) * k;
+          if (o.anchor || w * k > vw - pad * 2) nx = pad - vw / 2 - (x - contentW / 2) * k;
+          if (o.anchor || h * k > vh - pad * 2) ny = pad - vh / 2 - (y - contentH / 2) * k;
           ctl.set(k, nx, ny, !!o.animate);
         },
         // about the centre of the viewport
@@ -13741,6 +13741,655 @@
           </div>
         </div>`;
       requestAnimationFrame(function () { fitProtoFrame(); pbSetStatusBarContrast(); pbWatchStage(); });
+    }
+
+    /* =====================================================================================
+       FLOW CANVAS — the Prototype tab's second view, "Canvas". Spec: docs/flow-canvas-spec.md (the contract).
+       Everything the canvas does is in this section and in its CSS twin ("FLOW CANVAS" at the end of <style>).
+       The rest of the shell only calls in: renderPrototype → pbCvRender · setProtoScreen → pbCvNavigate ·
+       the key handler → pbCvKey · the Sandbox → pbCvViewRow · the deep link → pbCvDeepLink ·
+       the scenario runner → pbCvSetView · Pick's naming → pbInspectScreenId.
+
+       RULES
+        1. One board from one registry. Lanes are flow.flows[] in order, then "Unassigned" (a screen no flow
+           lists). A screen has ONE home — the first flow that lists it. Another flow reaches it through an
+           exit box, never through an arrow; a link that leaves its lane is a jump (rule 5), not a line.
+        2. Layout is computed here at render and never stored: column = longest forward distance from Start
+           (a screen no forward link reaches follows the one before it), a second row only where two nodes
+           share a column, back and skip links run in the channel above their row, ends and exits sit in a
+           strip below the node they leave, a column is its widest node + the gutter, lanes are 120 apart.
+        3. A frame is live DOM at the Sandbox's device size and chrome, scaled by the board's zoom and never
+           laid out again for it. Only frames in (or one frame beyond) the viewport hold content, never more
+           than PB_CV.MAX_LIVE, and none below PB_CV.PH_ZOOM; the rest are a placeholder that names the screen.
+           Membership comes from an IntersectionObserver whose rootMargin is one frame at the current zoom;
+           the cap and the zoom floor are applied on top of it.
+        4. Several frames are one document. A body that looks itself up by id finds the first frame's copy, so
+           the frame being used owns the bare ids and the others wear a suffix (pbCvIdsApply) — what Compare
+           gets from pbForwardClick, a click replayed on the primary's twin, done here by handing over the ids
+           on pointerdown, because no frame has a twin. Radio groups are scoped per frame (pbScopeRadios).
+        5. Using a frame never re-renders the board: setProtoScreen is answered by pbCvNavigate, which pans
+           to a screen in the same lane and pulses it, and jumps to another lane with a Back chip.
+        6. Tokens only (--pb-*); a frame keeps the product's light island (.proto-frame). The single view is
+           not touched — nothing here runs unless state.protoView === 'canvas'.
+       ===================================================================================== */
+    const PB_CV = {
+      GUTTER: 96, PAD: 64, LANE_HEAD: 88, LANE_GAP: 120,
+      CHANNEL: 96, CAP: 44, ITEM_TOP: 84, BUS: 40, STRIP: 172,      // a row's band: channel · caption · frame · strip
+      START_W: 144, PILL_H: 56, ITEM_W: 272, ITEM_GAP: 20, DIAMOND: 160,
+      PH_ZOOM: 0.35, MAX_LIVE: 12, HL_MS: 2000, MIN_ZOOM: 0.02, MAX_ZOOM: 2,
+      S: null,   // the board on screen — null in the Prototype view
+    };
+
+    /* ── model: flows → lanes ─────────────────────────────────────────────────────────────── */
+    function pbCvFlows() {
+      const f = PB_REGISTRY && PB_REGISTRY.flow && PB_REGISTRY.flow.flows;
+      return Array.isArray(f) ? f.filter(x => x && typeof x === 'object' && x.id != null) : [];
+    }
+    function pbCvModel(screens) {
+      const known = {}, home = {}, byId = {}, lanes = [];
+      screens.forEach(s => { known[s.id] = s; });
+      pbCvFlows().forEach(f => {
+        if (byId[f.id]) return;   // a duplicate flow id: the first one is the flow (R-FLOWS names the rest)
+        const ids = [], add = id => { if (typeof id === 'string' && known[id] && !home[id]) { home[id] = f.id; ids.push(id); } };
+        add(f.entry); (f.screens || []).forEach(add);
+        const lane = { id: String(f.id), name: f.name || String(f.id), flow: f, kind: 'flow', screens: ids };
+        byId[lane.id] = lane; lanes.push(lane);
+      });
+      const free = screens.filter(s => !home[s.id]).map(s => s.id);
+      if (free.length) {
+        const lane = { id: 'unassigned', name: 'Unassigned', flow: null, kind: 'unassigned', screens: free, noFlows: !pbCvFlows().length };
+        byId[lane.id] = lane; lanes.push(lane);
+        free.forEach(id => { home[id] = lane.id; });
+      }
+      return { known: known, home: home, byId: byId, lanes: lanes };
+    }
+    /* The screen→screen links PB_LOGIC derived from data-nav / data-go / setProtoScreen at render. */
+    function pbCvNavPairs(model) {
+      const e = (((window.PB_LOGIC || {}).nav) || {}).edges, out = [], seen = {};
+      (Array.isArray(e) ? e : []).forEach(p => {
+        if (!Array.isArray(p) || p[0] === p[1] || !model.known[p[0]] || !model.known[p[1]] || seen[p[0] + '>' + p[1]]) return;
+        seen[p[0] + '>' + p[1]] = 1; out.push([p[0], p[1]]);
+      });
+      return out;
+    }
+    function pbCvLaneName(model, screenId) { const l = model.byId[model.home[screenId]]; return l ? l.name : 'Unassigned'; }
+
+    /* An exit box: where a screen (or a decision branch) leaves for another flow or another flow's screen. */
+    function pbCvExitItem(model, to, fromKey, fromScreen, n) {
+      const m = /^(flow|screen):(.+)$/.exec(String(to || '')) || [null, 'screen', String(to || '')];
+      let text, target;
+      if (m[1] === 'flow') {
+        const lane = model.byId[m[2]];
+        if (!lane || lane.kind !== 'flow') return null;
+        text = '→ ' + lane.name; target = 'flow:' + m[2];
+      } else {
+        const sc = model.known[m[2]];
+        if (!sc) return null;
+        text = '→ ' + (sc.name || sc.id) + ' (in ' + pbCvLaneName(model, m[2]) + ')'; target = 'screen:' + m[2];
+      }
+      return { key: 'x:' + n, kind: 'exit', text: text, target: target, from: fromKey, fromScreen: fromScreen };
+    }
+
+    /* ── layout ───────────────────────────────────────────────────────────────────────────── */
+    function pbCvPlan(L, model, nav, dev) {
+      const C = PB_CV, nodes = [], by = {}, edges = [], items = {}, inLane = {};
+      let nx = 0;
+      const sk = id => 's:' + id, add = n => { nodes.push(n); by[n.key] = n; return n; };
+      const itemsOf = k => (items[k] = items[k] || []);
+      L.screens.forEach((id, i) => { inLane[id] = 1; add({ key: sk(id), kind: 'screen', id: id, rank: i, w: dev.w, h: dev.h }); });
+      nav.forEach(p => { if (inLane[p[0]] && inLane[p[1]]) edges.push({ a: sk(p[0]), b: sk(p[1]), type: 'nav' }); });
+      if (L.flow && L.screens.length) {
+        const f = L.flow, entry = L.screens[0], endItem = {};
+        add({ key: 'start', kind: 'start', rank: -1, w: C.START_W, h: C.PILL_H });
+        edges.push({ a: 'start', b: sk(entry), type: 'start' });
+        (f.ends || []).forEach(en => {
+          if (!en || en.id == null || !inLane[en.from] || endItem[en.id]) return;
+          const it = { key: 'e:' + en.id, kind: 'end', id: en.id, label: en.label || String(en.id), from: sk(en.from), fromScreen: en.from };
+          endItem[en.id] = it; itemsOf(sk(en.from)).push(it);
+          edges.push({ a: sk(en.from), b: it.key, type: 'end' });
+        });
+        (f.exits || []).forEach(ex => {
+          if (!ex || !inLane[ex.from]) return;
+          const it = pbCvExitItem(model, ex.to, sk(ex.from), ex.from, nx++);
+          if (!it) return;
+          itemsOf(sk(ex.from)).push(it);
+          edges.push({ a: sk(ex.from), b: it.key, type: 'exit', label: ex.label || '' });
+        });
+        (f.decisions || []).forEach((d, di) => {
+          if (!d || d.id == null || !inLane[d.from]) return;
+          const dn = add({ key: 'd:' + d.id, kind: 'decision', id: d.id, label: d.label || String(d.id), rank: by[sk(d.from)].rank + 0.5 + di * 0.01, w: C.DIAMOND, h: C.DIAMOND });
+          edges.push({ a: sk(d.from), b: dn.key, type: 'decision' });
+          (d.branches || []).forEach(br => {
+            if (!br) return;
+            const lab = br.label || '', tone = /^yes$/i.test(lab) ? 'yes' : /^no$/i.test(lab) ? 'no' : '';
+            if (inLane[br.to]) edges.push({ a: dn.key, b: sk(br.to), type: 'branch', label: lab, tone: tone });
+            else if (endItem[br.to]) edges.push({ a: dn.key, b: endItem[br.to].key, type: 'branch', label: lab, tone: tone });
+            else {
+              const it = pbCvExitItem(model, br.to, dn.key, d.from, nx++);
+              if (!it) return;
+              itemsOf(dn.key).push(it);
+              edges.push({ a: dn.key, b: it.key, type: 'branch', label: lab, tone: tone });
+            }
+          });
+        });
+        // columns: longest forward distance from Start; a node no forward link reaches follows the one before it
+        const order = nodes.slice().sort((p, q) => p.rank - q.rank), preds = {}, occ = {};
+        edges.forEach(e => { const a = by[e.a], b = by[e.b]; if (a && b && b.rank > a.rank) (preds[b.key] = preds[b.key] || []).push(a); });
+        order.forEach((n, i) => {
+          let col = 0, pref = 0;
+          const ps = preds[n.key] || [];
+          if (ps.length) ps.forEach(p => { if (p.col + 1 > col) { col = p.col + 1; pref = p.row; } });
+          else if (i) { col = order[i - 1].col + 1; pref = order[i - 1].row; }
+          let row = pref, k = 0;
+          while (row < 0 || occ[col + ':' + row]) { k++; row = pref + ((k % 2) ? Math.ceil(k / 2) : -(k / 2)); }
+          occ[col + ':' + row] = 1; n.col = col; n.row = row;
+        });
+      } else {
+        // Unassigned: a grid in registry order (a long row of unrelated screens would be a mile wide)
+        const n = nodes.length, cols = n <= 4 ? Math.max(1, n) : Math.min(8, Math.ceil(Math.sqrt(n * 1.5)));
+        nodes.forEach((nd, i) => { nd.col = i % cols; nd.row = Math.floor(i / cols); });
+      }
+      return { lane: L, nodes: nodes, by: by, edges: edges, items: items };
+    }
+
+    function pbCvPlace(P, ox, oy, dev) {
+      const C = PB_CV, nodes = P.nodes;
+      const ncol = nodes.reduce((m, n) => Math.max(m, n.col + 1), 0), nrow = nodes.reduce((m, n) => Math.max(m, n.row + 1), 0);
+      const inner = [];
+      for (let c = 0; c < ncol; c++) inner.push(0);
+      const itemsW = k => { const n = (P.items[k] || []).length; return n ? n * C.ITEM_W + (n - 1) * C.ITEM_GAP : 0; };
+      nodes.forEach(n => { inner[n.col] = Math.max(inner[n.col], n.w, itemsW(n.key)); });
+      const colX = [];
+      let x = ox + C.PAD;
+      inner.forEach((w, c) => { colX[c] = x; x += w + C.GUTTER; });
+      const band = C.CHANNEL + C.CAP + dev.h + C.STRIP;
+      P.x = ox; P.y = oy; P.w = (ncol ? x - C.GUTTER : ox + C.PAD) + C.PAD - ox;
+      P.h = C.LANE_HEAD + (nrow ? nrow * band : 96);
+      P.band = band; P.colX = colX; P.inner = inner;
+      nodes.forEach(n => {
+        const top = oy + C.LANE_HEAD + n.row * band;
+        n.bandTop = top; n.fy = top + C.CHANNEL + C.CAP; n.rowBottom = n.fy + dev.h; n.midY = n.fy + dev.h / 2;
+        n.x = colX[n.col] + (inner[n.col] - n.w) / 2; n.cx = n.x + n.w / 2; n.left = n.x; n.right = n.x + n.w;
+        if (n.kind === 'screen') { n.y = top + C.CHANNEL; n.bh = C.CAP + dev.h; n.bottom = n.rowBottom; }
+        else { n.y = n.midY - n.h / 2; n.bh = n.h; n.bottom = n.y + n.h; }
+        const its = P.items[n.key] || [], total = itemsW(n.key);
+        its.forEach((it, i) => {
+          it.w = C.ITEM_W; it.h = C.PILL_H; it.x = n.cx - total / 2 + i * (C.ITEM_W + C.ITEM_GAP); it.y = n.rowBottom + C.ITEM_TOP;
+          it.cx = it.x + it.w / 2; it.busY = n.rowBottom + C.BUS; it.row = n.row;
+        });
+      });
+    }
+
+    /* Orthogonal routes. A link to the next column is a straight line or one Z through the gutter between; every
+       other link (a skip, a back link, one that stays in its column) leaves by the gutter on the right of its
+       source, runs in the channel above the target's row, and enters by the gutter on the left of the target —
+       so no segment ever crosses a frame. Edges that share a gutter or a channel are offset a little. */
+    function pbCvRoute(P) {
+      const C = PB_CV, gcnt = {}, ccnt = {}, itemBy = {};
+      Object.keys(P.items).forEach(k => P.items[k].forEach(it => { itemBy[it.key] = it; }));
+      const gut = c => c < 0 ? P.colX[0] - C.GUTTER / 2 : P.colX[c] + P.inner[c] + C.GUTTER / 2;
+      const goff = c => { gcnt[c] = (gcnt[c] || 0) + 1; return ((gcnt[c] - 1) % 7 - 3) * 8; };
+      const coff = r => { ccnt[r] = (ccnt[r] || 0) + 1; return ((ccnt[r] - 1) % 6) * 14; };
+      const tcnt = {}, toff = k => { const n = tcnt[k] = (tcnt[k] || 0) + 1; return [0, 14, -14, 28, -28][(n - 1) % 5]; };
+      P.edges.forEach(e => {
+        const a = P.by[e.a], b = P.by[e.b], it = itemBy[e.b];
+        let pts = null;
+        if (!a) return;
+        if (it) pts = [[a.cx, a.bottom], [a.cx, it.busY], [it.cx, it.busY], [it.cx, it.y]];
+        else if (b) {
+          const S = [a.right, a.midY], D = [b.left, b.midY];
+          e.back = !(b.col > a.col);
+          if (a.row === b.row && b.col !== a.col + 1) {
+            // a back or skip link in one row: up out of the source's top, along the channel, down onto the target's top
+            const yc = a.bandTop + 20 + coff(a.row), xa = a.cx + toff(a.key), xb = b.cx + toff(b.key);
+            pts = [[xa, a.y], [xa, yc], [xb, yc], [xb, b.y]];
+          } else if (b.col === a.col + 1) {
+            if (a.midY === b.midY) pts = [S, D];
+            else { const gx = gut(a.col) + goff(a.col); pts = [S, [gx, S[1]], [gx, D[1]], D]; }
+          } else {
+            const g1 = gut(a.col) + goff(a.col), g2 = gut(b.col - 1) + goff(b.col - 1), yc = b.bandTop + 20 + coff(b.row);
+            pts = [S, [g1, S[1]], [g1, yc], [g2, yc], [g2, D[1]], D];
+          }
+        }
+        if (!pts) return;
+        e.pts = pts.filter((p, i) => !i || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
+      });
+    }
+    function pbCvPath(pts, r) {
+      const f = v => Math.round(v * 10) / 10;
+      let d = 'M' + f(pts[0][0]) + ' ' + f(pts[0][1]);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+        const l1 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), l2 = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), k = Math.min(r, l1 / 2, l2 / 2);
+        d += ' L' + f(p1[0] + (p0[0] - p1[0]) * k / l1) + ' ' + f(p1[1] + (p0[1] - p1[1]) * k / l1)
+          + ' Q' + f(p1[0]) + ' ' + f(p1[1]) + ' ' + f(p1[0] + (p2[0] - p1[0]) * k / l2) + ' ' + f(p1[1] + (p2[1] - p1[1]) * k / l2);
+      }
+      const q = pts[pts.length - 1];
+      return d + ' L' + f(q[0]) + ' ' + f(q[1]);
+    }
+    /* where an edge's label sits: on the last stretch, just before the arrowhead, clear of the line */
+    function pbCvLabelPt(pts) {
+      // a route into the strip below a row (down, across, down): the label rides the run across, when it is long enough to hold one
+      if (pts.length === 4 && pts[1][1] === pts[2][1] && Math.abs(pts[2][0] - pts[1][0]) >= 160) return [(pts[1][0] + pts[2][0]) / 2, pts[1][1] - 20];
+      const p = pts[pts.length - 2], q = pts[pts.length - 1], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      const t = Math.min(len / 2, 64), ux = (q[0] - p[0]) / len, uy = (q[1] - p[1]) / len;
+      const x = q[0] - ux * t, y = q[1] - uy * t;
+      return Math.abs(uy) > Math.abs(ux) ? [x + 24, y] : [x, y - 16];
+    }
+
+    function pbCvBuild(model, dev) {
+      const C = PB_CV, nav = pbCvNavPairs(model), plans = [];
+      let y = C.PAD, right = 0;
+      model.lanes.forEach(L => {
+        const P = pbCvPlan(L, model, nav, dev);
+        pbCvPlace(P, C.PAD, y, dev);
+        pbCvRoute(P);
+        plans.push(P);
+        y += P.h + C.LANE_GAP; right = Math.max(right, P.x + P.w);
+      });
+      return { plans: plans, W: Math.max(right + C.PAD, 2 * C.PAD + 320), H: Math.max(y - C.LANE_GAP + C.PAD, 2 * C.PAD + 320), dev: dev, nav: nav };
+    }
+
+    /* ── markup ───────────────────────────────────────────────────────────────────────────── */
+    function pbCvPlaceholder(sc, note) {
+      return `<div class="cv-ph"><span class="cv-ph-n">${pbEscape(sc.name || sc.id)}</span><span class="cv-ph-id">${pbEscape(sc.id)}</span>${note ? `<span class="cv-ph-note">${pbEscape(note)}</span>` : ''}</div>`;
+    }
+    function pbCvDeniedNote(sc) {
+      const r = pbRoleById(state.activeRole);
+      return 'Not available to the ' + ((r && (r.name || r.id)) || state.activeRole) + ' role';
+    }
+    function pbCvNodeHTML(P, n, S) {
+      const box = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.bh}px`, L = pbEscape(P.lane.id);
+      if (n.kind === 'screen') {
+        const sc = S.model.known[n.id], denied = !pbScreenAllowsRole(sc, state.activeRole);
+        const dots = (sc.roles || []).map(pbRoleDot).join('');
+        return `<div class="cv-node cv-node--screen${denied ? ' cv-node--denied' : ''}" data-cv-screen="${escapeHtmlAttr(n.id)}" data-cv-lane="${escapeHtmlAttr(P.lane.id)}" style="${box}">
+          <div class="cv-cap"><span>${pbEscape(sc.name || sc.id)}</span><span class="cv-cap-id">${pbEscape(sc.id)}</span>${dots}</div>
+          <div class="cv-box" style="height:${n.h}px">${pbCvPlaceholder(sc, denied ? pbCvDeniedNote(sc) : '')}</div></div>`;
+      }
+      if (n.kind === 'start') return `<div class="cv-node cv-node--start" data-cv-lane="${L}" style="${box}"><div class="cv-pill"><span class="cv-pill-t">Start</span></div></div>`;
+      if (n.kind === 'decision') return `<div class="cv-node cv-node--decision" data-cv-decision="${escapeHtmlAttr(n.id)}" data-cv-lane="${L}" title="${escapeHtmlAttr(n.label)}" style="${box}"><div class="cv-decision" style="width:100%;height:100%"><span>${pbEscape(n.label)}</span></div></div>`;
+      return '';
+    }
+    function pbCvItemHTML(P, it) {
+      const box = `left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px`;
+      if (it.kind === 'end') return `<div class="cv-node cv-node--end" data-cv-end="${escapeHtmlAttr(it.id)}" data-cv-lane="${escapeHtmlAttr(P.lane.id)}" style="${box}"><div class="cv-pill" title="${escapeHtmlAttr(it.label)}"><span class="cv-pill-k">End</span><span class="cv-pill-t">${pbEscape(it.label)}</span></div></div>`;
+      return `<div class="cv-node cv-node--exit" data-cv-lane="${escapeHtmlAttr(P.lane.id)}" style="${box}"><button type="button" class="cv-exit" data-cv-exit="${escapeHtmlAttr(it.target)}" data-cv-from="${escapeHtmlAttr(it.fromScreen || '')}" title="${escapeHtmlAttr(it.text)}"><span>${pbEscape(it.text)}</span></button></div>`;
+    }
+    function pbCvLaneHTML(P, S) {
+      const L = P.lane, n = L.screens.length;
+      const meta = n + ' screen' + (n === 1 ? '' : 's') + (L.flow && (L.flow.roles || []).length ? ' · ' + L.flow.roles.map(r => (pbRoleById(r) || {}).name || r).join(', ') : '')
+        + (L.kind === 'unassigned' && !L.noFlows ? ' · in no flow' : '');
+      const hint = L.noFlows
+        ? `<span class="cv-lane-hint">No flows yet. Run <code>/pb:plan --flow</code> to group these screens into flows.</span>`
+        : (!n ? `<span class="cv-lane-empty">This flow lists no screen the registry has.</span>` : '');
+      return `<section class="cv-lane" data-cv-lane="${escapeHtmlAttr(L.id)}" aria-label="${escapeHtmlAttr(L.name)}" style="left:${P.x}px;top:${P.y}px;width:${P.w}px;height:${P.h}px">
+        <header class="cv-lane-h"><h3 class="cv-lane-t">${pbEscape(L.name)}</h3><span class="cv-lane-m">${pbEscape(meta)}</span>${hint}</header></section>`;
+    }
+    function pbCvEdgesHTML(lay) {
+      const mk = (id, cls) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="${cls}" d="M0 1 L9 5 L0 9z"/></marker>`;
+      let paths = '', labels = '';
+      lay.plans.forEach(P => P.edges.forEach(e => {
+        if (!e.pts) return;
+        const tone = e.tone || (e.type === 'exit' ? 'exit' : '');
+        paths += `<path class="cv-edge cv-edge--${e.type}${e.back ? ' cv-edge--back' : ''}${tone ? ' cv-edge--' + tone : ''}" data-cv-lane="${escapeHtmlAttr(P.lane.id)}" data-from="${escapeHtmlAttr(e.a)}" data-to="${escapeHtmlAttr(e.b)}" d="${pbCvPath(e.pts, 10)}" marker-end="url(#cv-arr${tone ? '-' + tone : ''})"/>`;
+        if (e.label) { const lp = pbCvLabelPt(e.pts); labels += `<span class="cv-elabel${e.tone ? ' cv-elabel--' + e.tone : ''}" style="left:${Math.round(lp[0])}px;top:${Math.round(lp[1])}px">${pbEscape(e.label)}</span>`; }
+      }));
+      return `<svg class="cv-edges" width="${lay.W}" height="${lay.H}" viewBox="0 0 ${lay.W} ${lay.H}" aria-hidden="true"><defs>${mk('cv-arr', 'cv-arrow')}${mk('cv-arr-yes', 'cv-arrow cv-arrow--yes')}${mk('cv-arr-no', 'cv-arrow cv-arrow--no')}${mk('cv-arr-exit', 'cv-arrow cv-arrow--exit')}</defs>${paths}</svg>${labels}`;
+    }
+    /* The structure panel's body in the Canvas view: flows → their screens. A click pans. */
+    function pbCvTreeHTML(S) {
+      const row = (id, d) => `<div class="pb-tree-page ${id === state.protoScreenId ? 'is-active' : ''}" style="--d:${d}" title="Pan to this screen" data-cv-tree-screen="${escapeHtmlAttr(id)}"
+          onclick="pbCvGoto(this.dataset.cvTreeScreen)">${PB_TREE_PAGE_ICON}<span>${pbEscape((S.model.known[id] && (S.model.known[id].name || id)) || id)}</span></div>`;
+      return '<div class="pb-tree">' + S.model.lanes.map(L =>
+        `<div class="pb-tree-page cv-tree-lane" data-cv-tree-lane="${escapeHtmlAttr(L.id)}" title="Pan to this flow" onclick="pbCvGotoLane(this.dataset.cvTreeLane)">${PB_TREE_PAGE_ICON}<span>${pbEscape(L.name)}</span><span class="cv-tree-n">${L.screens.length}</span></div>`
+        + L.screens.map(id => row(id, 1)).join('')).join('') + '</div>';
+    }
+    function pbCvTreeSync() {
+      document.querySelectorAll('[data-cv-tree-screen]').forEach(r => r.classList.toggle('is-active', r.getAttribute('data-cv-tree-screen') === state.protoScreenId));
+    }
+
+    /* ── the view: Sandbox row, switch, keys, deep link ───────────────────────────────────── */
+    function pbCvViewRow() {
+      const cv = state.protoView === 'canvas';
+      const btn = (id, label, on) => `<button class="proto-shell-btn ${on ? 'active' : ''}" type="button" role="radio" aria-checked="${on}"
+          data-sbx-f="view-${id}" data-sbx-v="${id}" onclick="pbCvSetView(this.dataset.sbxV); pbSandboxRerender()">${label}</button>`;
+      return `<div class="sbx-row"><span class="sbx-row-lbl" id="sbx-l-view">View</span>
+        <div class="proto-shell-toggle" role="radiogroup" aria-labelledby="sbx-l-view" title="Prototype: one screen, as the app. Canvas: every flow on one board (V)">${btn('single', 'Prototype', !cv)}${btn('canvas', 'Canvas', cv)}</div></div>`;
+    }
+    function pbCvSetView(v) {
+      v = v === 'canvas' ? 'canvas' : 'single';
+      if (state.protoView === v) return;
+      state.protoView = v;
+      if (v === 'canvas') state.cvFocus = state.protoScreenId || null;   // open on the screen you were on
+      else pbCvTeardown();                                                // …and come back to the one last clicked (state.protoScreenId)
+      if (state.metaView === 'prototype') renderPrototype(); else state.protoDirty = true;
+    }
+    function pbCvDeepLink(q) {
+      if (q.get('view') !== 'canvas') return;
+      state.metaView = 'prototype'; state.protoView = 'canvas';
+      if (q.get('flow')) state.cvFlow = q.get('flow');
+      else if (q.get('screen')) state.cvFocus = q.get('screen');
+    }
+    function pbCvKey(e) {
+      const k = String(e.key).toLowerCase();
+      if (k !== 'v' && k !== 'f' && k !== '0') return false;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || state.metaView !== 'prototype' || pbUiTyping(e.target) || pbUiModalOpen()) return false;
+      if (k === 'v') {
+        if (!((PB_DATA.handoff && PB_DATA.handoff.screens) || []).length) return false;
+        e.preventDefault(); pbCvSetView(state.protoView === 'canvas' ? 'single' : 'canvas'); pbSandboxRerender(); return true;
+      }
+      const S = PB_CV.S;
+      if (state.protoView !== 'canvas' || !S || !S.ctl || !S.stage.isConnected) return false;
+      e.preventDefault();
+      if (k === 'f') S.ctl.fit(true); else S.ctl.zoomTo(1);
+      return true;
+    }
+    /* Pick, Spacing and ⌥-inspect name the screen under the pointer: on the board that is the frame's, not the one last opened. */
+    function pbInspectScreenId(el) {
+      const f = el && el.closest ? el.closest('[data-cv-screen]') : null;
+      return f ? f.getAttribute('data-cv-screen') : state.protoScreenId;
+    }
+
+    /* ── render ───────────────────────────────────────────────────────────────────────────── */
+    function pbCvTeardown() {
+      const S = PB_CV.S;
+      if (!S) return;
+      if (S.io) S.io.disconnect();
+      if (S.ctl) S.ctl.destroy();
+      if (S.raf) cancelAnimationFrame(S.raf);
+      PB_CV.S = null;
+    }
+    function pbCvRender(screens, meta, device, shell) {
+      const t0 = performance.now();
+      pbCvTeardown();
+      const dev = PROTO_DEVICES.find(d => d.id === device) || PROTO_DEVICES[1];
+      const model = pbCvModel(screens), lay = pbCvBuild(model, dev);
+      const isStructOpen = !!(document.getElementById('proto-struct-panel') && document.getElementById('proto-struct-panel').classList.contains('is-open'));
+      const S = PB_CV.S = { screens: screens, meta: meta, shell: shell, dev: dev, model: model, lay: lay, t0: t0, sig: dev.id + ':' + lay.W + 'x' + lay.H,
+        nodes: {}, laneOf: {}, lanes: {}, nodeEl: {}, live: {}, recs: {}, inView: new Set(), owner: null, view: null, ioScale: 0, timers: [], stats: { drawMs: 0, firstLiveMs: null } };
+      lay.plans.forEach(P => {
+        S.lanes[P.lane.id] = P;
+        P.nodes.forEach(n => { if (n.kind === 'screen') { S.nodes[n.id] = n; S.laneOf[n.id] = P.lane.id; } });
+      });
+      const closeIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+      $('#app').innerHTML = `
+        <div class="pb-page pb-page--viewport pb-page--proto pb-page--canvas">
+          <div class="pb-content pb-content--fill">
+            <div class="pb-main proto-main" id="proto-main">
+              <div class="cv-canvas" id="cv-canvas" role="region" aria-label="Flow canvas">
+                <div class="flow-viewport" id="cv-viewport">
+                  <div class="flow-stage cv-stage" id="cv-stage" data-w="${lay.W}" data-h="${lay.H}"
+                       style="width:${lay.W}px;height:${lay.H}px;margin-top:${-lay.H / 2}px;margin-left:${-lay.W / 2}px">
+                    ${lay.plans.map(P => pbCvLaneHTML(P, S)).join('')}
+                    ${pbCvEdgesHTML(lay)}
+                    ${lay.plans.map(P => P.nodes.map(n => pbCvNodeHTML(P, n, S)).join('') + Object.keys(P.items).map(k => P.items[k].map(it => pbCvItemHTML(P, it)).join('')).join('')).join('')}
+                  </div>
+                </div>
+                <div class="flow-zoom-controls">
+                  <button class="flow-zoom-btn" id="cv-zoom-in" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+                  <button class="flow-zoom-btn" id="cv-zoom-out" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+                  <button class="flow-zoom-btn" id="cv-zoom-fit" type="button" title="Fit the whole board (F)" aria-label="Fit the whole board">⊙</button>
+                </div>
+                <div class="flow-zoom-readout" id="cv-zoom-readout">100%</div>
+                <button class="cv-back" id="cv-back" type="button" hidden>← Back</button>
+                <div class="flow-hint">Drag the board to pan · scroll to zoom · V view · F fit · 0 = 100% · frames below ${Math.round(PB_CV.PH_ZOOM * 100)}% show their name only</div>
+              </div>
+            </div>
+            <div id="proto-struct-panel" class="proto-struct-panel${isStructOpen ? ' is-open' : ''}">
+              <div class="proto-struct-head">
+                <span class="proto-struct-title">Structure</span>
+                <button class="proto-struct-close" type="button" aria-label="Close the structure tree" title="Close the structure tree"
+                        onclick="toggleProtoStructPanel()">${closeIcon}</button>
+              </div>
+              <div class="proto-struct-panel-body">${pbCvTreeHTML(S)}</div>
+            </div>
+          </div>
+        </div>`;
+      S.vp = document.getElementById('cv-viewport');
+      S.stage = document.getElementById('cv-stage');
+      S.backEl = document.getElementById('cv-back');
+      Array.prototype.forEach.call(S.stage.querySelectorAll('.cv-node--screen'), el => { S.nodeEl[el.getAttribute('data-cv-screen')] = el; });
+      S.stage.addEventListener('click', function (e) {
+        const x = e.target.closest && e.target.closest('[data-cv-exit]');
+        if (x) { e.preventDefault(); pbCvExit(x.getAttribute('data-cv-exit'), x.getAttribute('data-cv-from')); }
+      });
+      S.ctl = initCanvas('cv', lay.W, lay.H, PB_CV.PH_ZOOM, {
+        minScale: PB_CV.MIN_ZOOM, maxScale: PB_CV.MAX_ZOOM, onChange: pbCvChanged, init: pbCvInitialView,
+        noPan: e => !!(e.target.closest && e.target.closest('.proto-screen, .cv-exit, .cv-back, button, a, input, select, textarea')),
+        wheelPass: e => { const s = e.target.closest && e.target.closest('.cv-node.is-active .proto-screen'); return !!(s && s.scrollHeight > s.clientHeight + 1); },
+      });
+      document.getElementById('cv-zoom-fit').onclick = function () { S.ctl.fit(true); };
+      pbCvObserve();
+      S.stats.drawMs = Math.round((performance.now() - t0) * 10) / 10;
+    }
+    /* What the board opens on: ?flow= · the screen you came from (a view switch, ?screen=) · the view you had (a
+       Sandbox change repaints the same board) · the screen you were on, if the device changed it · a fit that stays readable. */
+    function pbCvInitialView(ctl) {
+      const S = PB_CV.S;
+      if (!S || S.ctl !== ctl) return;
+      const had = state.cvView, flow = state.cvFlow, focus = state.cvFocus;
+      state.cvFlow = null; state.cvFocus = null;
+      if (flow) { if (S.lanes[flow]) { pbCvShowLane(flow, false); return; } console.warn('pb: unknown ?flow="' + flow + '" — ignored'); }
+      const keep = had ? Math.max(had.scale, PB_CV.PH_ZOOM) : 0.5;
+      if (focus && S.nodes[focus]) { pbCvPan(focus, { instant: true, scale: keep }); return; }
+      if (had && had.sig === S.sig) { ctl.set(had.scale, had.tx, had.ty, false); return; }
+      if (had && S.nodes[state.protoScreenId]) { pbCvPan(state.protoScreenId, { instant: true, scale: keep }); return; }
+      ctl.fit(false);
+    }
+
+    /* ── live frames ──────────────────────────────────────────────────────────────────────── */
+    function pbCvChanged(scale, tx, ty) {
+      const S = PB_CV.S;
+      if (!S) return;
+      S.view = { scale: scale, tx: tx, ty: ty };
+      state.cvView = { scale: scale, tx: tx, ty: ty, sig: S.sig };
+      if (Math.abs(scale - S.ioScale) > 0.0005) pbCvObserve();
+      pbCvScheduleLive();
+    }
+    function pbCvObserve() {
+      const S = PB_CV.S;
+      if (!S || !S.vp) return;
+      if (S.io) S.io.disconnect();
+      S.ioScale = S.view ? S.view.scale : 1;
+      const ids = Object.keys(S.nodeEl);
+      if (typeof IntersectionObserver === 'undefined') { ids.forEach(id => S.inView.add(id)); pbCvScheduleLive(); return; }
+      // one frame beyond the viewport on every side, at the zoom the board is at
+      const mx = Math.round(S.dev.w * S.ioScale), my = Math.round((S.dev.h + PB_CV.CAP) * S.ioScale);
+      S.io = new IntersectionObserver(function (entries) {
+        entries.forEach(en => { const id = en.target.getAttribute('data-cv-screen'); if (en.isIntersecting) S.inView.add(id); else S.inView.delete(id); });
+        pbCvScheduleLive();
+      }, { root: S.vp, rootMargin: my + 'px ' + mx + 'px', threshold: 0 });
+      ids.forEach(id => S.io.observe(S.nodeEl[id]));
+    }
+    function pbCvScheduleLive() {
+      const S = PB_CV.S;
+      if (!S || S.raf) return;
+      S.raf = requestAnimationFrame(function () { S.raf = 0; pbCvApplyLive(); });
+    }
+    function pbCvApplyLive() {
+      const S = PB_CV.S;
+      if (!S || !S.view) return;
+      const k = S.view.scale;
+      let want = [];
+      if (k >= PB_CV.PH_ZOOM) {
+        // nearest to the middle of the viewport first, and the frames you can actually see before the ones kept ready
+        const cx = S.lay.W / 2 - S.view.tx / k, cy = S.lay.H / 2 - S.view.ty / k, hw = S.vp.clientWidth / 2 / k, hh = S.vp.clientHeight / 2 / k;
+        want = Array.from(S.inView).filter(id => S.nodes[id] && pbScreenAllowsRole(S.model.known[id], state.activeRole)).map(id => {
+          const n = S.nodes[id], mx = n.x + n.w / 2, my = n.y + n.bh / 2;
+          const seen = n.x < cx + hw && n.x + n.w > cx - hw && n.y < cy + hh && n.y + n.bh > cy - hh;
+          return { id: id, seen: seen ? 0 : 1, d: Math.hypot(mx - cx, my - cy) };
+        }).sort((a, b) => a.seen - b.seen || a.d - b.d).slice(0, PB_CV.MAX_LIVE).map(x => x.id);
+      }
+      Object.keys(S.live).forEach(id => { if (want.indexOf(id) < 0) pbCvUnmount(id); });
+      want.forEach(id => { if (!S.live[id]) pbCvMount(id); });
+    }
+    function pbCvBody(sc) {
+      const fn = window[sc.renderFn];
+      if (typeof fn !== 'function') return `<div class="placeholder-card"><p>Screen "${pbEscape(sc.name || sc.id)}" has no render function yet — run <code>/pb:build --render</code>.</p></div>`;
+      try { return fn(); } catch (err) {
+        console.error('pb: ' + sc.renderFn + ' threw on the canvas', err);
+        return `<div class="placeholder-card"><p>Screen "${pbEscape(sc.name || sc.id)}" could not be drawn: ${pbEscape(err && err.message)}</p></div>`;
+      }
+    }
+    function pbCvMount(id) {
+      const S = PB_CV.S, node = S.nodeEl[id], sc = S.model.known[id];
+      if (!node || !sc || S.live[id]) return;
+      const d = S.dev, box = node.querySelector('.cv-box');
+      box.innerHTML = `<div class="proto-frame proto-frame--${d.id} proto-shell--${S.shell} cv-frame" role="group" aria-label="${escapeHtmlAttr((sc.name || sc.id) + ' · ' + d.w + ' × ' + d.h)}" style="width:${d.w}px;height:${d.h}px">`
+        + protoChrome(S.shell, d.id, sc, S.meta, 'c')
+        + `<div class="proto-screen pb-product" data-cv-screen="${escapeHtmlAttr(id)}" style="flex:1 1 auto;min-height:0">${pbCvBody(sc)}</div></div>`;
+      const scr = box.querySelector('.proto-screen');
+      Array.prototype.forEach.call(box.querySelectorAll('.proto-statusbar[id]'), e => e.removeAttribute('id'));   // protoChrome's id is per slot; here there are many
+      S.live[id] = true; node.setAttribute('data-live', '1');
+      pbScopeRadios(scr, 1 + S.screens.findIndex(s => s.id === id));
+      const touch = kind => function () { pbCvTouch(id, kind); };
+      scr.addEventListener('pointerdown', touch('down'), true);
+      scr.addEventListener('focusin', touch('focus'), true);
+      scr.addEventListener('click', touch('click'), true);   // capture: runs before wireProtoNav's handler, which asks setProtoScreen
+      wireProtoNav(scr);
+      pbApplyRoleGating();
+      pbSyncMachines(scr);
+      pbCvIdsRegister(id, scr);
+      pbCvStatusContrast(box);
+      if (S.stats.firstLiveMs == null) S.stats.firstLiveMs = Math.round((performance.now() - S.t0) * 10) / 10;
+    }
+    function pbCvUnmount(id) {
+      const S = PB_CV.S, node = S.nodeEl[id], sc = S.model.known[id];
+      if (!node || !S.live[id]) return;
+      node.querySelector('.cv-box').innerHTML = pbCvPlaceholder(sc, '');
+      delete S.live[id]; delete S.recs[id]; node.removeAttribute('data-live');
+      pbCvIdsApply();
+    }
+    /* A phone's or tablet's status bar takes its ink from the screen under it, as the single view does. */
+    function pbCvStatusContrast(box) {
+      const sb = box.querySelector('.proto-statusbar:not([data-sb-fixed])'), scr = box.querySelector('.proto-screen');
+      if (!sb || !scr) return;
+      let el = scr.firstElementChild;
+      while (el && PB_NOT_A_NODE.test(el.tagName)) el = el.nextElementSibling;
+      let bg = el ? getComputedStyle(el).backgroundColor : '';
+      if (!bg || /^rgba?\(0,\s*0,\s*0,\s*0\)$|transparent/.test(bg)) bg = 'rgb(255,255,255)';
+      sb.style.background = bg;
+      const dark = pbColorLuminance(bg) >= 0.5;
+      sb.classList.toggle('proto-statusbar--dark', dark); sb.classList.toggle('proto-statusbar--light', !dark);
+    }
+
+    /* Rule 4: the frame being used owns the bare ids; a frame that shares an id with another wears a suffix. */
+    function pbCvIdsRegister(sid, scr) {
+      const S = PB_CV.S, ids = [], set = {}, refs = [];
+      Array.prototype.forEach.call(scr.querySelectorAll('[id]'), el => { ids.push({ el: el, id: el.id }); set[el.id] = 1; });
+      ['for', 'aria-labelledby', 'aria-describedby', 'aria-controls', 'aria-owns', 'href'].forEach(attr => {
+        Array.prototype.forEach.call(scr.querySelectorAll('[' + attr + ']'), el => {
+          const v = el.getAttribute(attr), toks = attr === 'href' ? (v.charAt(0) === '#' ? [v.slice(1)] : []) : v.split(/\s+/);
+          if (toks.some(t => set[t])) refs.push({ el: el, attr: attr, val: v });
+        });
+      });
+      S.recs[sid] = { ids: ids, set: set, refs: refs };
+      pbCvIdsApply();
+    }
+    function pbCvIdsApply() {
+      const S = PB_CV.S, live = Object.keys(S.recs), count = {};
+      if (live.indexOf(S.owner) < 0) S.owner = live[0] || null;
+      live.forEach(sid => Object.keys(S.recs[sid].set).forEach(k => { count[k] = (count[k] || 0) + 1; }));
+      live.forEach(sid => {
+        const r = S.recs[sid], own = sid === S.owner, sfx = '--cv-' + sid;
+        const name = k => (!own && count[k] > 1) ? k + sfx : k;
+        r.ids.forEach(x => { const w = name(x.id); if (x.el.id !== w) x.el.id = w; });
+        r.refs.forEach(f => {
+          const w = f.attr === 'href' ? '#' + name(f.val.slice(1)) : f.val.split(/\s+/).map(t => r.set[t] ? name(t) : t).join(' ');
+          if (f.el.getAttribute(f.attr) !== w) f.el.setAttribute(f.attr, w);
+        });
+      });
+    }
+    /* Using a frame: it owns the ids, it is the screen you are on, and a link it asks for is a link FROM it. */
+    function pbCvTouch(id, kind) {
+      const S = PB_CV.S;
+      if (!S || !S.nodeEl[id]) return;
+      if (S.owner !== id && S.recs[id]) { S.owner = id; pbCvIdsApply(); }
+      state.protoScreenId = id;
+      Array.prototype.forEach.call(S.stage.querySelectorAll('.cv-node.is-active'), n => { if (n !== S.nodeEl[id]) n.classList.remove('is-active'); });
+      S.nodeEl[id].classList.add('is-active');
+      pbCvTreeSync();
+      if (kind === 'click') { state.cvFrom = id; setTimeout(function () { if (state.cvFrom === id) state.cvFrom = null; }, 0); }
+    }
+
+    /* ── navigation: pan, pulse, jump, Back ───────────────────────────────────────────────── */
+    function pbCvMark(el, cls, ms) {
+      if (!el) return;
+      clearTimeout(el['_cv' + cls]);
+      el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+      el['_cv' + cls] = setTimeout(function () { el.classList.remove(cls); }, ms);
+    }
+    function pbCvPan(id, o) {
+      o = o || {};
+      const S = PB_CV.S, n = S && S.nodes[id];
+      if (!n) return false;
+      S.ctl.centerOn(n.x + n.w / 2, n.y + n.bh / 2, o.scale || Math.max(S.ctl.get().scale, o.minScale || 0), !o.instant);   // o.scale: exactly; o.minScale: at least
+      if (o.pulse) pbCvMark(S.nodeEl[id], 'is-pulse', 1900);
+      if (o.hl) pbCvMark(S.nodeEl[id], 'is-hl', PB_CV.HL_MS);
+      return true;
+    }
+    function pbCvShowLane(id, animate) {
+      const S = PB_CV.S, P = S && S.lanes[id];
+      if (!P) return false;
+      S.ctl.showRect(P.x, P.y, P.w, Math.min(P.h, S.dev.h + 400), { floor: PB_CV.PH_ZOOM, ceil: 1, anchor: true, animate: animate });   // its top-left corner, like a section heading
+      return true;
+    }
+    /* A jump: to another lane. It highlights where it lands for a moment and offers the way back. */
+    function pbCvJump(kind, id) {
+      const S = PB_CV.S;
+      if (!S) return false;
+      const prior = S.ctl.get();
+      let ok = false;
+      if (kind === 'flow') {
+        const P = S.lanes[id], entry = P && P.lane.screens[0];
+        if (entry) {
+          ok = pbCvPan(entry, { minScale: 0.5, hl: true });
+          pbCvMark(S.stage.querySelector('.cv-lane[data-cv-lane="' + id.replace(/"/g, '\\"') + '"]'), 'is-hl', PB_CV.HL_MS);
+          state.protoScreenId = entry;
+        }
+      } else if (S.nodes[id]) {
+        ok = pbCvPan(id, { minScale: 0.5, hl: true });
+        state.protoScreenId = id;
+      }
+      if (!ok) return false;
+      S.backEl.hidden = false;
+      S.backEl.onclick = function () { S.ctl.set(prior.scale, prior.tx, prior.ty, true); S.backEl.hidden = true; };
+      pbCvTreeSync();
+      return true;
+    }
+    function pbCvExit(target) {
+      const m = /^(flow|screen):(.+)$/.exec(String(target || ''));
+      if (!m || !pbCvJump(m[1], m[2])) pbUiToast('Nothing to jump to', String(target || ''));
+    }
+    /* setProtoScreen on the board (a link in a frame, a data-go after a submit, a scenario's start). */
+    function pbCvNavigate(id) {
+      const S = PB_CV.S;
+      if (!S || !S.ctl || !S.stage.isConnected || !S.nodes[id]) return false;   // not on the page (another tab is open): setProtoScreen goes its own way
+      const from = state.cvFrom; state.cvFrom = null;
+      if (from && from !== id && S.laneOf[from] !== S.laneOf[id]) { pbCvJump('screen', id); return true; }
+      state.protoScreenId = id;
+      pbCvPan(id, { pulse: true });
+      pbCvTouch(id, 'nav');
+      return true;
+    }
+    function pbCvGoto(id) {
+      const S = PB_CV.S;
+      if (!S || !S.nodes[id]) return;
+      pbCvPan(id, { minScale: 0.5, pulse: true });
+      pbCvTouch(id, 'tree');
+    }
+    function pbCvGotoLane(id) {
+      const S = PB_CV.S;
+      if (!S || !pbCvShowLane(id, true)) return;
+      pbCvMark(S.stage.querySelector('.cv-lane[data-cv-lane="' + id.replace(/"/g, '\\"') + '"]'), 'is-hl', PB_CV.HL_MS);
+    }
+    /* A read-only look for tests and for the report: what is on the board right now. */
+    function pbCvStats() {
+      const S = PB_CV.S;
+      if (!S) return null;
+      return { drawMs: S.stats.drawMs, firstLiveMs: S.stats.firstLiveMs, live: Object.keys(S.live).length, nodes: Object.keys(S.nodes).length,
+        lanes: S.lay.plans.length, edges: S.lay.plans.reduce((n, P) => n + P.edges.filter(e => e.pts).length, 0), view: S.ctl ? S.ctl.get() : null, W: S.lay.W, H: S.lay.H };
     }
 
     /* Boot */
