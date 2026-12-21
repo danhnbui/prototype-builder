@@ -3657,6 +3657,93 @@
     /* ---- Sparse pages (T2.7): too few sections for a table of contents → one column, 760px ---- */
     .pb-content--single { display: flex; flex-direction: column; }
     .pb-content--single .summary-main { flex: 1 1 auto; width: 100%; max-width: 760px; min-height: 0; display: flex; flex-direction: column; }
+
+    /* =====================================================================================
+       FLOW CANVAS — the Prototype tab's "Canvas" view (spec: docs/flow-canvas-spec.md).
+       JS twin: the "FLOW CANVAS" section of the script. Rules for this block:
+         · tokens only — --pb-* and --border; the neighbours are .flow-* (pan/zoom, zoom controls) and .ia-* (nodes).
+           A raw length here is a CANVAS unit: the board is drawn at the device's real size (a laptop frame is 1280)
+           and scaled by the zoom, so these numbers scale with it. Colours are never raw.
+         · the frames are the single view's own .proto-frame (it sets color-scheme: light); nothing here restyles one.
+         · nothing here matches anything the single view draws.
+       ===================================================================================== */
+    .cv-canvas { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; background: var(--pb-canvas-bg); }
+    .cv-canvas:hover .flow-hint { opacity: 1; }
+    .cv-stage.flow-stage { pointer-events: none; user-select: none; }
+    .cv-lane { position: absolute; box-sizing: border-box; pointer-events: none; border: var(--pb-hair-w) solid var(--pb-hair);
+      border-radius: var(--pb-r-lg); background: color-mix(in srgb, var(--pb-surface) 55%, transparent); }
+    .cv-lane.is-hl { border-color: var(--pb-info); box-shadow: 0 0 0 6px color-mix(in srgb, var(--pb-info) 35%, transparent); }
+    .cv-lane-h { position: absolute; left: 64px; top: 0; height: 72px; display: flex; align-items: center; gap: 20px; white-space: nowrap; }
+    .cv-lane-t { margin: 0; font: var(--pb-w-bold) 34px/1.2 var(--pb-font); color: var(--pb-ink); }
+    .cv-lane-m { font: var(--pb-w-reg) 20px/1.2 var(--pb-font); color: var(--pb-ink-3); }
+    .cv-lane-hint { position: absolute; left: 64px; top: 72px; margin: 0; font: var(--pb-w-reg) 22px/1.4 var(--pb-font); color: var(--pb-ink-2); }
+    .cv-lane-hint code { font-family: var(--pb-mono); font-size: .92em; background: var(--pb-wash); border: var(--pb-hair-w) solid var(--pb-hair);
+      border-radius: var(--pb-r); padding: 0 var(--pb-s1); color: var(--pb-ink); }
+    .cv-lane-empty { position: absolute; left: 64px; top: 80px; margin: 0; font: var(--pb-w-reg) 22px/1.4 var(--pb-font); color: var(--pb-warn); }
+    /* edges sit under every node and every lane's contents; labels sit over them */
+    .cv-edges { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+    .cv-edge { fill: none; stroke: var(--pb-edge-def); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+    .cv-edge--back { stroke-dasharray: 10 8; }
+    .cv-edge--exit { stroke: var(--pb-ink-3); stroke-dasharray: 3 8; }
+    .cv-edge--yes { stroke: var(--pb-edge-yes); }
+    .cv-edge--no { stroke: var(--pb-edge-no); }
+    .cv-arrow { fill: var(--pb-edge-def); }
+    .cv-arrow--yes { fill: var(--pb-edge-yes); }
+    .cv-arrow--no { fill: var(--pb-edge-no); }
+    .cv-arrow--exit { fill: var(--pb-ink-3); }
+    .cv-elabel { position: absolute; transform: translate(-50%, -50%); padding: 2px 12px; border-radius: var(--pb-r-pill); white-space: nowrap;
+      background: var(--pb-canvas-bg); border: var(--pb-hair-w) solid var(--pb-hair); pointer-events: none;
+      font: var(--pb-w-bold) 15px/1.4 var(--pb-font); color: var(--pb-edge-label); }
+    .cv-elabel--yes { color: var(--pb-edge-yes); }
+    .cv-elabel--no { color: var(--pb-edge-no); }
+    .cv-node { position: absolute; box-sizing: border-box; pointer-events: auto; }
+    .cv-cap { height: 36px; display: flex; align-items: center; gap: 12px; padding: 0 4px; white-space: nowrap; overflow: hidden;
+      font: var(--pb-w-bold) 20px/1 var(--pb-font); color: var(--pb-ink); }
+    .cv-cap-id { font: var(--pb-w-reg) 16px/1 var(--pb-mono); color: var(--pb-ink-3); }
+    .cv-cap .ia-dot { width: 12px; height: 12px; margin-right: 0; }
+    .cv-box { position: relative; width: 100%; contain: layout; }
+    /* the ring a highlight or a pulse draws is an overlay of the box, so no frame has to change to wear it */
+    .cv-box::after { content: ''; position: absolute; inset: -8px; border-radius: var(--pb-r-lg); pointer-events: none; box-shadow: 0 0 0 0 transparent; }
+    .cv-node.is-hl .cv-box::after { box-shadow: 0 0 0 8px var(--pb-info); }
+    .cv-node.is-pulse .cv-box::after { animation: cv-pulse 0.9s ease-out 2; }
+    .cv-node.is-active .cv-box::after { box-shadow: 0 0 0 3px var(--pb-hair-2); }
+    @keyframes cv-pulse { 0% { box-shadow: 0 0 0 0 var(--pb-info); } 100% { box-shadow: 0 0 0 64px transparent; } }
+    @media (prefers-reduced-motion: reduce) { .cv-node.is-pulse .cv-box::after { animation: none; box-shadow: 0 0 0 8px var(--pb-info); } }
+    .cv-frame { box-sizing: border-box; }
+    .cv-frame .proto-screen { user-select: text; }
+    /* the stand-in for a frame that is not live: light, the screen's name large enough to read from a far zoom */
+    .cv-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+      padding: 40px; text-align: center; box-sizing: border-box; background: var(--pb-surface); border: 2px dashed var(--pb-hair-2);
+      border-radius: var(--pb-r-lg); }
+    .cv-ph-n { font: var(--pb-w-bold) 64px/1.1 var(--pb-font); color: var(--pb-ink); overflow-wrap: anywhere; }
+    .cv-ph-id { font: var(--pb-w-reg) 28px/1 var(--pb-mono); color: var(--pb-ink-3); }
+    .cv-ph-note { font: var(--pb-w-reg) 26px/1.3 var(--pb-font); color: var(--pb-warn); }
+    .cv-node--denied .cv-ph { background: var(--pb-warn-bg); border-color: var(--pb-warn); }
+    /* Start · End · decision · exit */
+    .cv-pill { display: flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; height: 44px; padding: 0 20px;
+      border-radius: var(--pb-r-pill); white-space: nowrap; overflow: hidden; border: 2px solid var(--pb-node-start-stroke);
+      background: var(--pb-node-start-fill); color: var(--pb-node-start-text); font: var(--pb-w-bold) 18px/1 var(--pb-font); }
+    .cv-pill-k { font-size: 12px; text-transform: uppercase; letter-spacing: var(--pb-track); opacity: .75; }
+    .cv-pill-t { overflow: hidden; text-overflow: ellipsis; }
+    .cv-decision { display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0 30px; text-align: center;
+      background: var(--pb-node-decision-fill); color: var(--pb-node-decision-text); font: var(--pb-w-bold) 15px/1.2 var(--pb-font);
+      clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); overflow: hidden; }
+    .cv-exit { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 44px; padding: 0 16px; margin: 0; text-align: left;
+      border: 2px dashed var(--pb-hair-2); border-radius: var(--pb-r-md); background: var(--pb-surface); color: var(--pb-ink-2); cursor: pointer;
+      font: var(--pb-w-bold) 16px/1.2 var(--pb-font); white-space: nowrap; overflow: hidden; }
+    .cv-exit > span { overflow: hidden; text-overflow: ellipsis; }
+    .cv-exit:hover { border-color: var(--pb-ink); color: var(--pb-ink); }
+    .cv-exit:focus-visible { outline: 3px solid var(--pb-info); outline-offset: 2px; }
+    .cv-node--exit.is-hl .cv-exit { border-color: var(--pb-info); color: var(--pb-ink); }
+    .cv-back { position: absolute; top: var(--pb-s4); left: var(--pb-s4); z-index: 10; display: inline-flex; align-items: center; gap: var(--pb-s2);
+      height: var(--pb-hit); padding: 0 var(--pb-s4); border: var(--pb-hair-w) solid var(--pb-hair-2); border-radius: var(--pb-r-pill);
+      background: var(--pb-surface); color: var(--pb-ink); box-shadow: var(--pb-shadow-sm); cursor: pointer;
+      font: var(--pb-w-bold) var(--pb-t-md)/1 var(--pb-font); }
+    .cv-back:hover { background: var(--pb-wash); }
+    .cv-back[hidden] { display: none; }
+    .cv-tree-lane { font-weight: var(--pb-w-bold); margin-top: var(--pb-s2); }
+    .cv-tree-lane:first-child { margin-top: 0; }
+    .cv-tree-n { margin-left: auto; color: var(--pb-ink-3); font-weight: var(--pb-w-reg); font-size: var(--pb-t-sm); }
   </style>
 
   <!-- Mermaid CDN — used by the ERD tab. Keep this even if you don't ship ERD;
@@ -3745,6 +3832,7 @@
       protoDevice: null,              // 'monitor' | 'laptop' | 'tablet' | 'mobile' — defaults from meta.device
       protoShell: null,               // 'browser' | 'app' | 'none' — display chrome; defaults from meta.shell
       protoDeviceB: null,             // compare mode: a SECOND device showing the same screen (v2.0.0)
+      protoView: 'single',            // 'single' (the Prototype, one screen) | 'canvas' (every flow on one board; "FLOW CANVAS" below)
       protoHistory: [],               // screen-id stack for the browser back button
       protoDirty: false,              // renderPrototype() was asked for while another tab was open — repaint on return
       handoffScope: null,            // 'global' | 'local' — UI Design component sub-tab
@@ -4561,11 +4649,14 @@
       // one more. Switching it on picks the first available second device, so the switch does
       // something the moment you flip it rather than arming an empty state.
       const others = PROTO_DEVICES.filter(d => supported.indexOf(d.id) !== -1 && d.id !== state.protoDevice);
-      const cmpOn = !!state.protoDeviceB;
+      const inCanvas = state.protoView === 'canvas';   // the Canvas shows every screen once: there is no second device to compare
+      const cmpOn = !!state.protoDeviceB && !inCanvas;
       const sw = (label, on, attrs) => `<button class="proto-menu-item pb-switch" type="button" role="switch" aria-checked="${on}" ${attrs}>
           <span>${label}</span><span class="sbx-sw ${on ? 'on' : ''}" aria-hidden="true"></span></button>`;
-      const cmpSwitch = sw('Compare', cmpOn, `data-sbx-f="compare" ${others.length ? '' : 'disabled'}
-          title="${others.length
+      const cmpSwitch = sw('Compare', cmpOn, `data-sbx-f="compare" ${others.length && !inCanvas ? '' : 'disabled'}
+          title="${inCanvas
+            ? 'Compare is off in the Canvas view: the board already shows every screen. Switch View to Prototype to compare two devices.'
+            : others.length
             ? 'Show the same screen on a second device. Both lay out at their true CSS width and share one scale, so the size difference you see is the real one.'
             : 'This project supports only one device size.'}" onclick="toggleProtoCompare(); pbSandboxRerender()"`);
       const cmpPick = cmpOn
@@ -4587,6 +4678,7 @@
         : '';
       return `
         ${pbDemoEntryRow()}
+        ${pbCvViewRow()}
         <div class="sbx-row"><span class="sbx-row-lbl" id="sbx-l-dev">Device</span>${switcher}</div>
         <div class="sbx-row"><span class="sbx-row-lbl" id="sbx-l-chrome">Chrome</span>${shellToggle}</div>
         ${cmpSwitch}${cmpPick}
@@ -5049,6 +5141,7 @@
        out what is not meant to run — a retired scenario, one left untested by design — and says how many.
        A ▶ on a runnable one still runs it, whatever it was recorded as. */
     async function pbRunScenarios(list) {
+      if (state.protoView === 'canvas') pbCvSetView('single');   // a scenario drives ONE screen (#proto-frame), which only the Prototype view has
       if (state.metaView !== 'prototype') setMetaView('prototype');
       if (!pbSandboxIsOpen()) pbSandboxOpen(false);
       const tests = pbTestScenarios();
@@ -5322,6 +5415,8 @@
       }
       const device = state.protoDevice;
       const shell = state.protoShell;
+      // Canvas view: every flow on one board (the "FLOW CANVAS" section). The single view below is untouched.
+      if (state.protoView === 'canvas') return pbCvRender(screens, meta, device, shell);
 
       // v1.9 — the Prototype tab has NO page header: chrome · device · compare · structure tree ·
       // sandbox all live in the consolidated Sandbox menu in the meta nav (openSandboxMenu), and the
@@ -5902,6 +5997,7 @@
        protoCtxStack rides beside it, one subject per entry, and is truncated to the history's length rather than
        trusted when the two drift. A data-nav-reset on the screen being left empties both. */
     function setProtoScreen(id, fromBack) {
+      if (state.protoView === 'canvas' && pbCvNavigate(id)) return;   // the board pans to it; nothing re-renders
       const hist = state.protoHistory = state.protoHistory || [];
       const stack = state.protoCtxStack = state.protoCtxStack || [];
       const leaving = state.protoScreenId, moving = !!leaving && leaving !== id;
@@ -6168,6 +6264,7 @@
         pbSandboxClose(true);
         return;
       }
+      if (pbCvKey(e)) return;   // V · F · 0 — the view and the board (the "FLOW CANVAS" section)
       if ((k !== 'r' && k !== 's' && k !== 'i' && k !== 'm') || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       if (pbUiTyping(e.target)) return;
       if (state.metaView !== 'prototype') return;
@@ -6330,7 +6427,7 @@
       return { box: box, label: label };
     }
     function pbInspectName(el) {
-      var screenId = state.protoScreenId || '';
+      var screenId = pbInspectScreenId(el) || '';
       var frame = (el.closest && el.closest('.proto-screen')) || document.getElementById('proto-frame');
       var screens = (PB_DATA.handoff && PB_DATA.handoff.screens) || [];
       var comps = (PB_DATA.handoff && PB_DATA.handoff.organisms) || [];
@@ -6391,7 +6488,7 @@
       if (root) { var c1 = byId(root.getAttribute('data-cmp')); c1.root = root; return c1; }
       var tagged = el.closest('[data-handoff-el]');
       if (tagged) {
-        var scr = ((PB_DATA.handoff && PB_DATA.handoff.screens) || []).find(function (s) { return s.id === state.protoScreenId; });
+        var scr = ((PB_DATA.handoff && PB_DATA.handoff.screens) || []).find(function (s) { return s.id === pbInspectScreenId(el); });
         var elm = scr && (scr.elements || []).find(function (x) { return x.id === tagged.getAttribute('data-handoff-el'); });
         if (elm && elm.orgId) { var c2 = byId(elm.orgId); c2.root = tagged; return c2; }
       }
@@ -6426,7 +6523,7 @@
       var names = chain.map(function (x) { var o = reg(x.id); return (o && o.name) || x.id; });
       if (part) names.push(part.replace(/[-_]+/g, ' ').replace(/^./, function (ch) { return ch.toUpperCase(); }));
       var shown = names.length > 3 ? ['…'].concat(names.slice(-3)) : names;
-      var scr = ((PB_DATA.handoff && PB_DATA.handoff.screens) || []).find(function (s) { return s.id === state.protoScreenId; });
+      var scr = ((PB_DATA.handoff && PB_DATA.handoff.screens) || []).find(function (s) { return s.id === pbInspectScreenId(el); });
       var lead = scr ? (scr.name || scr.id) : 'screen';
       var desc = (el.tagName || 'node').toLowerCase() + Array.prototype.slice.call(el.classList || [], 0, 2).map(function (k) { return '.' + k; }).join('');
       var hint = 'no component';
@@ -12680,27 +12777,37 @@
       var d = document.scrollingElement || document.documentElement;
       return d.scrollHeight > d.clientHeight + 1;
     }
+    /* The Flow canvas (see "FLOW CANVAS" below) drives this same pan/zoom through four additive options, none
+       of which the flow, the ERD or the site map pass, and through the controller this function now returns:
+         opts.minScale / opts.maxScale   the zoom range (a 40-screen board fits far below 0.4);
+         opts.onChange(scale, tx, ty)    after every change of the transform;
+         opts.noPan(event)               true → this mousedown is not a pan (it is inside a live frame);
+         opts.wheelPass(event)           true → this wheel is not a zoom (a frame is scrolling);
+         opts.init(controller)           the first view, in place of the fit.
+       Returned: { get, set, centerOn, showRect, zoomTo, fit(trueFit), destroy }. A stage point (X, Y) sits at
+       viewport (vw/2 + tx + (X − contentW/2)·scale, vh/2 + ty + (Y − contentH/2)·scale). */
     function initCanvas(prefix, contentW, contentH, minFit, opts) {
       opts = opts || {};
       var viewport = document.getElementById(prefix + '-viewport');
       var stage    = document.getElementById(prefix + '-stage');
       var readout  = document.getElementById(prefix + '-zoom-readout');
-      if (!viewport || !stage) return;
+      if (!viewport || !stage) return null;
 
-      var minS = 0.4, maxS = 3;
+      var minS = opts.minScale || 0.4, maxS = opts.maxScale || 3, floorS = opts.minScale || 0.1;
       var scale = 1, tx = 0, ty = 0;
       var dragging = false, lastX = 0, lastY = 0;
 
       function apply() {
         stage.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
         if (readout) readout.textContent = Math.round(scale * 100) + '%';
+        if (opts.onChange) opts.onChange(scale, tx, ty);
       }
-      function fitToViewport() {
+      function fitToViewport(trueFit) {
         var vw = viewport.clientWidth, vh = viewport.clientHeight;
         var pad = 32;
         var raw = Math.min((vw - pad * 2) / contentW, (vh - pad * 2) / contentH);
-        if (raw < minS) minS = Math.max(0.1, raw * 0.9);
-        var s = (minFit && raw < minFit) ? minFit : raw;
+        if (raw < minS) minS = Math.max(floorS, raw * 0.9);
+        var s = (minFit && !trueFit && raw < minFit) ? minFit : raw;
         scale = Math.max(minS, Math.min(maxS, s));
         // Centred is right when everything fits. When a `minFit` floor leaves the content wider
         // than the box, centring hides BOTH ends — including the left gutter, where a chart puts
@@ -12711,9 +12818,10 @@
         stage.style.transition = 'transform 0.25s ease-out';
         apply();
       }
+      function clampS(v) { return Math.max(minS, Math.min(maxS, v)); }
       function zoomBy(delta, cx, cy) {
         var prev = scale;
-        var next = Math.max(minS, Math.min(maxS, scale * (1 + delta)));
+        var next = clampS(scale * (1 + delta));
         if (next === prev) return;
         if (cx !== undefined && cy !== undefined) {
           var rect = viewport.getBoundingClientRect();
@@ -12731,35 +12839,75 @@
         if (!e.ctrlKey && !e.metaKey) {
           if (opts.modWheel === true) return;                            // the page scrolls (the IA map)
           if (opts.modWheel === 'auto' && pageCanScroll(viewport)) return;   // it scrolls NOW (a stacked flow, a long page); else this zooms
+          if (opts.wheelPass && opts.wheelPass(e)) return;               // a live frame is scrolling (the Flow canvas)
         }
         e.preventDefault();
         zoomBy(-e.deltaY * 0.0015, e.clientX, e.clientY);
       }, { passive: false });
       viewport.addEventListener('mousedown', function (e) {
+        if (opts.noPan && opts.noPan(e)) return;                         // inside a live frame: the page is being used, not dragged
         dragging = true;
         lastX = e.clientX; lastY = e.clientY;
         viewport.style.cursor = 'grabbing';
         stage.style.transition = 'none';
         e.preventDefault();
       });
-      window.addEventListener('mousemove', function (e) {
+      function onMove(e) {
         if (!dragging) return;
         tx += e.clientX - lastX;
         ty += e.clientY - lastY;
         lastX = e.clientX; lastY = e.clientY;
         apply();
-      });
-      window.addEventListener('mouseup', function () {
+      }
+      function onUp() {
         if (!dragging) return;
         dragging = false;
         viewport.style.cursor = '';
-      });
+      }
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
 
       document.getElementById(prefix + '-zoom-in').onclick  = function () { zoomBy(0.18); };
       document.getElementById(prefix + '-zoom-out').onclick = function () { zoomBy(-0.18); };
       document.getElementById(prefix + '-zoom-fit').onclick = function () { fitToViewport(); };
 
-      requestAnimationFrame(function () { requestAnimationFrame(fitToViewport); });
+      var ctl = {
+        get: function () { return { scale: scale, tx: tx, ty: ty }; },
+        set: function (s, x, y, animate) {
+          scale = clampS(s); tx = x; ty = y;
+          stage.style.transition = animate ? 'transform 0.3s ease-out' : 'none';
+          apply();
+        },
+        // the stage point (cx, cy) at the centre of the viewport
+        centerOn: function (cx, cy, s, animate) {
+          var k = s == null ? scale : clampS(s);
+          ctl.set(k, -(cx - contentW / 2) * k, -(cy - contentH / 2) * k, animate);
+        },
+        // a stage rectangle, as large as o.floor..o.ceil allow; an axis it overflows is anchored at its start
+        showRect: function (x, y, w, h, o) {
+          o = o || {};
+          var vw = viewport.clientWidth, vh = viewport.clientHeight, pad = o.pad == null ? 32 : o.pad;
+          var k = Math.min((vw - pad * 2) / w, (vh - pad * 2) / h);
+          k = clampS(Math.max(o.floor || 0, Math.min(o.ceil || maxS, k)));
+          var nx = -((x + w / 2) - contentW / 2) * k, ny = -((y + h / 2) - contentH / 2) * k;
+          if (w * k > vw - pad * 2) nx = pad - vw / 2 - (x - contentW / 2) * k;
+          if (h * k > vh - pad * 2) ny = pad - vh / 2 - (y - contentH / 2) * k;
+          ctl.set(k, nx, ny, !!o.animate);
+        },
+        // about the centre of the viewport
+        zoomTo: function (s) {
+          var prev = scale; scale = clampS(s);
+          tx = tx * (scale / prev); ty = ty * (scale / prev);
+          stage.style.transition = 'transform 0.2s ease-out';
+          apply();
+        },
+        fit: function (trueFit) { fitToViewport(!!trueFit); },
+        destroy: function () { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); }
+      };
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { if (opts.init) opts.init(ctl); else fitToViewport(); });
+      });
+      return ctl;
     }
 
     /* =====================================================================================
@@ -12907,6 +13055,7 @@
       const sh = q.get('shell');
       if (sh && PB_SHELLS[sh]) state.protoShell = PB_SHELLS[sh];
       if (q.get('embed') === '1') document.body.classList.add('pb-embed');
+      pbCvDeepLink(q);   // ?view=canvas[&flow=<id>]
     })();
 
     /* Pick and Spacing across an embedded shell. A page that frames a pb preview (`?embed=1`, above) cannot

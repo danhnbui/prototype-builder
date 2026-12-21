@@ -461,7 +461,8 @@ _OVERLAY_RE = re.compile(r'drawer|modal|dialog|popover|sheet')
 # R-COMPOSE forbids a page from writing raw `data-nav`, so a compliant page names its target as
 # a PROP of the nav atom it composes — `pbUse('nav-item', {screen: 'home'})`. Those literals are
 # edges too. Only values that are real screen ids count (checked by the caller).
-_NAV_PROP_RE = re.compile(r"\b(?:screen|to|target|nav|go)\s*:\s*['\"]([\w-]+)['\"]")
+# dataNav / dataGo are the camelCase props a registry element uses for data-nav / data-go.
+_NAV_PROP_RE = re.compile(r"\b(?:screen|to|target|nav|go|dataNav|dataGo)\s*:\s*['\"]([\w-]+)['\"]")
 _HUB_KEYS = ('key', 'screen', 'to', 'target', 'nav', 'id')
 _OBJ_FIELD = re.compile(r"([A-Za-z_]\w*)\s*:\s*(['\"])((?:(?!\2).)*)\2")
 

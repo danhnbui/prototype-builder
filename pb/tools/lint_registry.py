@@ -70,7 +70,16 @@ Rules (severity · default → under --strict):
   R-IA-NEST                          a key ia.ia / flow.flow / content.content …: the slice's own
                                      name nested inside it (a `slice.py set ia ia.jobs` slip).
                                      ADVISORY (as above)
-  R-EXEC (--exec only)              a body throws, returns a non-string or '' when run
+  R-FLOWS                            flow.flows[] only, when non-empty (schema 15):
+                                     ERROR · an entry / screens / decisions / ends / exits id that
+                                       does not resolve, a screen in two flows, a flow without an
+                                       entry or without ≥ 1 end, a duplicate flow id
+  R-FLOWS-GAP                        WARN · a nav link that leaves its flow with no exits[] entry, a
+                                       screen in no flow, a flow whose entry reaches no end
+                                       (the nav links come from logic_extract, as the site map's do).
+                                     ADVISORY: a seeded or half-authored flows list is normal
+                                     mid-project, so gaps never block a build
+  R-EXEC (--exec only)             a body throws, returns a non-string or '' when run
                                      with {} and once per `state` option   ERROR · always
   R-NEST-FIGMA (--figma only)        a declared nested global has no Figma instance  ERROR
 
@@ -109,6 +118,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tokens as _tok  # noqa: E402  (sibling module; the W3C DTCG token resolver)
 pbslice = importlib.import_module("slice")  # the registry write path: lock + atomic write (`import slice` shadows the builtin)
 from logic_extract import strip_comments  # noqa: E402  (quote-aware; the props scans read code, not prose)
+import logic_extract as _logic_extract  # noqa: E402  (R-FLOWS reads the same derived nav edges the site map does)
 import others_refs as _others_refs  # noqa: E402  (which project files still read meta.others)
 import spec_parts as _parts  # noqa: E402  (anatomy parts from either sidecar shape: parts[] or schema-13 instanceOf)
 
@@ -577,6 +587,222 @@ def _check_coverage(add, reg):
     if flow.get("populated") and not (isinstance(content.get("strings"), list) and content.get("strings")):
         add(WARN, "R-CONTENT", "content.strings",
             "the flow is populated but content.strings[] is empty — /pb:plan --content authors the wording deck")
+
+
+def _nav_edges(base_dir):
+    """The screen→screen links the render bodies make (data-go / data-nav / setProtoScreen / nav-prop
+    literals), as a list of (from, to) pairs — the SAME derivation `logic_extract` feeds the site map and
+    window.PB_LOGIC.nav, not a second parser. None when it cannot be derived (no project folder, or the
+    extractor failed): the nav-based checks are then skipped, never guessed."""
+    if not base_dir or not os.path.isfile(os.path.join(base_dir, "registry.json")):
+        return None
+    try:
+        edges = _logic_extract.extract(base_dir)["nav"]["edges"]
+    except (Exception, SystemExit):
+        return None
+    return [(e[0], e[1]) for e in edges if isinstance(e, (list, tuple)) and len(e) == 2]
+
+
+def _check_flows(add, reg, base_dir=None):
+    """R-FLOWS — flow.flows[] (schema 15, docs/flow-canvas-spec.md). Runs only when flow.flows exists and
+    is non-empty. ERROR: a bad shape; an id in entry / screens / decisions / ends / exits that does not
+    resolve; a screen in two flows' screens; a flow without an entry or without ≥ 1 end; a duplicate
+    flow id. WARN: a nav link leaving a flow with no matching exits[] entry; a screen in no flow; a flow
+    from whose entry no end is reachable."""
+    flow = reg.get("flow")
+    if not isinstance(flow, dict) or "flows" not in flow:
+        return
+    flows = flow["flows"]
+    if flows in (None, []):
+        return
+    if not isinstance(flows, list):
+        add(ERROR, "R-FLOWS", "flow.flows", "flow.flows must be an array")
+        return
+    screens = reg.get("screens") if isinstance(reg.get("screens"), list) else []
+    screen_ids = set(_ids_of(screens))
+    flow_ids = set()
+    for f in flows:
+        if isinstance(f, dict) and isinstance(f.get("id"), str) and f.get("id"):
+            flow_ids.add(f["id"])
+
+    home = {}            # screen id -> the flow id that holds it
+    seen_flow = {}
+    for i, f in enumerate(flows):
+        if not isinstance(f, dict):
+            add(ERROR, "R-FLOWS", f"flow.flows[{i}]", "a flow must be an object")
+            continue
+        fid = f.get("id")
+        where = f"flow.flows[{i}]" + (f" id={fid!r}" if isinstance(fid, str) and fid else "")
+        if not (isinstance(fid, str) and fid):
+            add(ERROR, "R-FLOWS", where, "a flow needs an id")
+        elif fid in seen_flow:
+            add(ERROR, "R-FLOWS", where, f"duplicate flow id (also flow.flows[{seen_flow[fid]}])")
+        else:
+            seen_flow[fid] = i
+        if not (isinstance(f.get("name"), str) and f.get("name")):
+            add(ERROR, "R-FLOWS", where, "a flow needs a name")
+
+        entry = f.get("entry")
+        if not (isinstance(entry, str) and entry):
+            add(ERROR, "R-FLOWS", where, "a flow needs an entry screen")
+        elif entry not in screen_ids:
+            add(ERROR, "R-FLOWS", f"{where}.entry", f"{entry!r} is not a screen id")
+
+        own = f.get("screens")
+        if not isinstance(own, list):
+            add(ERROR, "R-FLOWS", where, "a flow needs a screens[] array")
+            own = []
+        mine = set()
+        for sid in own:
+            if not (isinstance(sid, str) and sid in screen_ids):
+                add(ERROR, "R-FLOWS", f"{where}.screens", f"{sid!r} is not a screen id")
+                continue
+            if sid in mine:
+                add(ERROR, "R-FLOWS", f"{where}.screens", f"screen {sid!r} is listed twice in this flow")
+                continue
+            mine.add(sid)
+            if sid in home and home[sid] != fid:
+                add(ERROR, "R-FLOWS", f"{where}.screens",
+                    f"screen {sid!r} is already in flow {home[sid]!r} — a screen belongs to exactly one flow "
+                    "(reach it from another flow through exits[])")
+            else:
+                home.setdefault(sid, fid)
+
+        ends = f.get("ends")
+        end_ids = set()
+        if not (isinstance(ends, list) and ends):
+            add(ERROR, "R-FLOWS", where, "a flow needs at least one end (ends[])")
+            ends = []
+        for j, e in enumerate(ends):
+            ewhere = f"{where}.ends[{j}]"
+            if not isinstance(e, dict):
+                add(ERROR, "R-FLOWS", ewhere, "an end must be an object")
+                continue
+            eid = e.get("id")
+            if not (isinstance(eid, str) and eid):
+                add(ERROR, "R-FLOWS", ewhere, "an end needs an id")
+            else:
+                if eid in end_ids:
+                    add(ERROR, "R-FLOWS", ewhere, f"duplicate end id {eid!r} in this flow")
+                end_ids.add(eid)
+            if not (isinstance(e.get("from"), str) and e.get("from") in screen_ids):
+                add(ERROR, "R-FLOWS", ewhere, f"from {e.get('from')!r} is not a screen id")
+
+        decisions = f.get("decisions")
+        if decisions is not None and not isinstance(decisions, list):
+            add(ERROR, "R-FLOWS", f"{where}.decisions", "decisions must be an array")
+            decisions = []
+        decision_ids = set()
+        for j, d in enumerate(decisions or []):
+            dwhere = f"{where}.decisions[{j}]"
+            if not isinstance(d, dict):
+                add(ERROR, "R-FLOWS", dwhere, "a decision must be an object")
+                continue
+            did = d.get("id")
+            if not (isinstance(did, str) and did):
+                add(ERROR, "R-FLOWS", dwhere, "a decision needs an id")
+            else:
+                if did in decision_ids or did in end_ids:
+                    add(ERROR, "R-FLOWS", dwhere, f"duplicate id {did!r} among this flow's decisions and ends")
+                decision_ids.add(did)
+            if not (isinstance(d.get("from"), str) and d.get("from") in screen_ids):
+                add(ERROR, "R-FLOWS", dwhere, f"from {d.get('from')!r} is not a screen id")
+            branches = d.get("branches")
+            if not isinstance(branches, list):
+                add(ERROR, "R-FLOWS", dwhere, "a decision needs a branches[] array")
+                continue
+            for k, b in enumerate(branches):
+                to = b.get("to") if isinstance(b, dict) else None
+                if not isinstance(to, str):
+                    add(ERROR, "R-FLOWS", f"{dwhere}.branches[{k}]", "a branch needs a `to`")
+                elif to.startswith("flow:"):
+                    if to[5:] not in flow_ids:
+                        add(ERROR, "R-FLOWS", f"{dwhere}.branches[{k}]", f"{to!r} is not a flow id")
+                elif to not in screen_ids and to not in end_ids:
+                    add(ERROR, "R-FLOWS", f"{dwhere}.branches[{k}]",
+                        f"{to!r} is neither a screen id nor one of this flow's end ids")
+
+        exits = f.get("exits")
+        if exits is not None and not isinstance(exits, list):
+            add(ERROR, "R-FLOWS", f"{where}.exits", "exits must be an array")
+            exits = []
+        for j, x in enumerate(exits or []):
+            xwhere = f"{where}.exits[{j}]"
+            if not isinstance(x, dict):
+                add(ERROR, "R-FLOWS", xwhere, "an exit must be an object")
+                continue
+            to = x.get("to")
+            if not isinstance(to, str) or not (to.startswith("flow:") or to.startswith("screen:")):
+                add(ERROR, "R-FLOWS", xwhere, f"to {to!r} must be \"flow:<flow id>\" or \"screen:<screen id>\"")
+            elif to.startswith("flow:") and to[5:] not in flow_ids:
+                add(ERROR, "R-FLOWS", xwhere, f"{to!r} is not a flow id")
+            elif to.startswith("screen:") and to[7:] not in screen_ids:
+                add(ERROR, "R-FLOWS", xwhere, f"{to!r} is not a screen id")
+            if not (isinstance(x.get("from"), str) and x.get("from") in screen_ids):
+                add(ERROR, "R-FLOWS", xwhere, f"from {x.get('from')!r} is not a screen id")
+
+    # ── WARN: screens in no flow ────────────────────────────────────────────
+    for sid in _ids_of(screens):
+        if sid not in home:
+            add(WARN, "R-FLOWS-GAP", f"screens id={sid!r}", "screen is in no flow — it shows in the Canvas \"Unassigned\" lane")
+
+    edges = _nav_edges(base_dir)
+    if edges is None:
+        return          # the nav links cannot be derived: skip the two nav-based WARNs rather than guess
+
+    # ── WARN: a nav link that leaves its flow with no exits[] entry ─────────
+    exit_by_from = {}
+    for f in flows:
+        if isinstance(f, dict) and isinstance(f.get("exits"), list):
+            for x in f["exits"]:
+                if isinstance(x, dict) and isinstance(x.get("from"), str) and isinstance(x.get("to"), str):
+                    exit_by_from.setdefault(x["from"], set()).add(x["to"])
+    for a, b in sorted(set(edges)):
+        if a not in home or b not in home or home[a] == home[b]:
+            continue
+        if not ({"flow:" + home[b], "screen:" + b} & exit_by_from.get(a, set())):
+            add(WARN, "R-FLOWS-GAP", f"flow {home[a]!r}",
+                f"screen {a!r} links to {b!r} (flow {home[b]!r}) but the flow has no exits[] entry for it — "
+                f"add {{to: \"flow:{home[b]}\", from: \"{a}\"}}")
+
+    # ── WARN: no end reachable from the entry ───────────────────────────────
+    out = {}
+    for a, b in edges:
+        out.setdefault(a, set()).add(b)
+    for i, f in enumerate(flows):
+        if not (isinstance(f, dict) and isinstance(f.get("entry"), str) and f.get("entry") in screen_ids
+                and isinstance(f.get("ends"), list) and f["ends"] and isinstance(f.get("screens"), list)):
+            continue          # already an ERROR above
+        mine = {s for s in f["screens"] if isinstance(s, str)}
+        end_from = {}
+        for e in f["ends"]:
+            if isinstance(e, dict) and isinstance(e.get("id"), str):
+                end_from[e["id"]] = e.get("from")
+        branch_to = {}
+        for d in f.get("decisions") or []:
+            if isinstance(d, dict) and isinstance(d.get("from"), str) and isinstance(d.get("branches"), list):
+                for b in d["branches"]:
+                    if isinstance(b, dict) and isinstance(b.get("to"), str):
+                        branch_to.setdefault(d["from"], set()).add(b["to"])
+        reached, ends_hit, todo = set(), set(), [f["entry"]]
+        while todo:
+            s = todo.pop()
+            if s in reached:
+                continue
+            reached.add(s)
+            for t in out.get(s, ()):
+                if t in mine:
+                    todo.append(t)
+            for t in branch_to.get(s, ()):
+                if t in end_from:
+                    ends_hit.add(t)
+                elif t in mine:
+                    todo.append(t)
+        ends_hit |= {eid for eid, frm in end_from.items() if frm in reached}
+        if not ends_hit:
+            add(WARN, "R-FLOWS-GAP", f"flow.flows[{i}] id={f.get('id')!r}",
+                "no end is reachable from the entry screen through the links, decisions and ends declared — "
+                "an end's `from` screen, or a decision branch to it, must be reachable")
 
 
 def _size_classes(meta):
@@ -1235,6 +1461,7 @@ def check(reg, strict=False, base_dir=None):
                       components, screens, base_dir, strict)
     _check_research(add, reg, components, screens, base_dir)
     _check_coverage(add, reg)
+    _check_flows(add, reg, base_dir)
 
     # ── tokens: W3C DTCG $type validity + legacy-shape + runtime-required presence ──
     # tokens is a DTCG document (flat or nested-with-aliases). Validate each token's $type
@@ -1702,7 +1929,7 @@ def _load_json(path):
 
 # Advisory codes are printed like any other finding but never move the exit code (and --strict does
 # not promote them): a project that keeps live data in a retired field must stay green in CI.
-ADVISORY_CODES = frozenset({"R-RETIRED", "R-RETIRED-LIVE", "R-COVERAGE", "R-CONTENT", "R-IA-NEST"})
+ADVISORY_CODES = frozenset({"R-RETIRED", "R-RETIRED-LIVE", "R-COVERAGE", "R-CONTENT", "R-IA-NEST", "R-FLOWS-GAP"})
 
 
 def _report(findings, label, ok_msg):

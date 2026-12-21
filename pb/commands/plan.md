@@ -117,7 +117,7 @@ Bodies read `pbRole()`, `pbCan()`, `pbSeed()` and `pbCtx()`; they don't write th
 ---
 
 ## 4 · Author the flow slice
-**Unpopulated** → author the whole slice, §4a–§4d. **Populated, and nothing structural is asked for** → run
+**Unpopulated** → author the whole slice, §4a–§4c, §4e, then §4d. **Populated, and nothing structural is asked for** → run
 the **gap-fill pass** instead of skipping: compute what §4b's contract finds missing (a job no story's
 `jobs[]` names, a story with no scenarios, a `P1` job short of 3 scenarios or of a non-happy one, a spec
 Edge case with no scenario or `coverageWarnings` entry) and append *only* that — a story for an uncovered
@@ -194,6 +194,19 @@ A scenario is a manual checkbox by default (`☐`). Attach a `test{}` block to m
 
 Author `test{}` only where the flow is real enough to drive. **Do not** author `lastResult` — `/pb:test`
 writes it.
+
+### 4e · Author the flows list
+`flow.flows[]` is the one source the canvas draws (schema in `${CLAUDE_PLUGIN_ROOT}/docs/canon.md` § Flows). If `/pb:clarify`
+promote already seeded it, edit what is there; never start over. One entry per flow:
+- **entry** — the screen the flow opens on; **screens** — its screen ids in the order a user meets them.
+- **decisions** — one per diamond in 4a: `{ id, label, from, branches:[{ label, to }] }`, `to` a screen, an end id or `flow:<id>`.
+- **ends** — at least one, each labelled (`Done`, `Cancelled`), `from` the screen it closes on.
+- **exits** — where the flow hands off: `flow:<id>`, or `screen:<id>` for a screen homed in another flow. A screen has
+  **one home flow**; everywhere else it is a link box, never a second copy.
+
+It must pass **R-FLOWS** before it is written: `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lint_registry.py" registry.json`
+reports no ERROR (an unresolved id, a screen in two flows, a flow with no entry or no end). Then generate the combined
+Mermaid wireflow of 4a **from `flows[]`**, so the diagram and the canvas never disagree.
 
 ### 4d · Write it
 Structured data, never a baked HTML blob. Into `registry.json` → `flow`:

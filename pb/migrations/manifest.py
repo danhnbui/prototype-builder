@@ -8,7 +8,8 @@ CURRENT_SCHEMA is the single source of truth for the registry contract
 12 = meta.tradeoffs[] collapsed into ia.rules[] as decision-carrying rules,
 13 = component spec sidecars in the Specs-plugin shape — anatomy/layout/elements/shape,
 measured by tools/spec_measure.py,
-14 = a non-empty retired meta.others moved out to memory/others.md, the field emptied).
+14 = a non-empty retired meta.others moved out to memory/others.md, the field emptied,
+15 = flow.flows[] + flow.canvas — the Canvas view's flows, seeded from ia.jobs[].screens[]).
 It is intentionally decoupled from the plugin's SemVer in plugin.json:
   - Plugin SemVer bumps on any release (features, fixes, docs, refactors).
   - CURRENT_SCHEMA bumps ONLY when the registry/template contract changes
@@ -37,7 +38,7 @@ Phase 3–4 non-goals (see docs/version-updates.md):
 import importlib.util
 import os
 
-CURRENT_SCHEMA = 14
+CURRENT_SCHEMA = 15
 
 # Ordered registry: (FROM, TO, filename_stem).
 # Add a new tuple here when authoring a new migration.
@@ -54,6 +55,7 @@ _REGISTRY = [
     (11, 12, "0010_tradeoff_rules"),
     (12, 13, "0011_specs_shape"),
     (13, 14, "0012_others_out"),
+    (14, 15, "0013_flows"),
 ]
 
 
