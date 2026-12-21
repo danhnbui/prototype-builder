@@ -39,6 +39,7 @@ does the last step of making them readable (`/pb:clarify` §1a and §2b; the mar
 - **`meta`** — `meta.overview.objectives`, `meta.userInsights` (Project Summary), written with the **emphasis marks** below.
 - **`ia.jobs[]`** — what each role needs done, as `when` / `want` / `so` + `roles[]` + `priority` (UX Design → Information Architecture), approved at G-JTBD.
 - **The IA** — `ia.jobs[].screens[]`, `ia.layers[]` purposes and `meta.navHub`, chosen at G-IA and written **only** by `explore.py promote`; layer membership and edges stay derived. `/pb:plan` consumes it and never authors it.
+- **`flow.flows[]` seed** — `explore.py promote` also seeds it (one flow per job) when empty; `/pb:plan` §4e authors the rest.
 - **`ia.rules[]`** — one rule per contested UI decision, each carrying the `decision{}` it was made by (UX Design → Logic → Rules, D-33), a one-line `summary`, and its structure as `blocks[]` (`/pb:clarify` §2b — cases, scope, placement, matrix, validation, formula, steps, params, effects, swatches, anatomy, examples) rather than paragraphs. There is no separate trade-off record.
 - `memory/decisions.md` — one appended entry per decision, naming the rule id it produced.
 

@@ -616,3 +616,30 @@ state, not a schema bump. The method is in the `ref-research` skill; these are t
   has their consent. (Mode 2, engineering, was retired in v3.0.0.)
 - **`/pb:clean` never prunes it.** Evidence is the one thing in `memory/` that exists to outlive the
   tool's housekeeping; removing it is a human act, on a named study.
+
+## Flows (schema 15)
+
+`flow.flows[]` groups the screens into user flows; the Prototype tab's **Canvas** view (Sandbox → View)
+draws it. Arrows between screens are never stored: they come from the screens' real links
+(`data-nav` / `data-go` / `setProtoScreen` / nav props), so they cannot drift from the prototype.
+
+```
+flow.flows[] = {
+  id, name,                                   required
+  jobs?: [ia.jobs[].id], roles?: [meta.roles[].id],
+  entry: <screen id>,                         required: the Start node points here
+  screens: [<screen id>, … in user order],    required: a screen sits in at most ONE flow (its home)
+  decisions?: [{ id, label, from: <screen>, branches: [{ label, to: <screen> | <end id> | "flow:<id>" }] }],
+  ends: [{ id, label, from: <screen> }],      required, ≥ 1
+  exits?: [{ to: "flow:<id>" | "screen:<id>", from: <screen>, label? }]
+}
+flow.canvas = { layout: "auto" }
+```
+
+- **One home per screen.** Another flow that reaches it shows an exit box ("→ Confirm (in Book an
+  appointment)"), never a second copy.
+- **R-FLOWS** (ERROR) gates unresolved ids, a screen in two flows, a flow with no entry or no end, a
+  duplicate id. **R-FLOWS-GAP** (advisory) reports a link leaving a flow with no exit, a screen in no
+  flow, and a flow whose entry reaches no end.
+- Writers: `/pb:clarify` promote seeds it (one flow per job) when empty; `/pb:plan --flow` §4e authors
+  entry, decisions, ends and exits; `/pb:build` keeps its screen ids in step.

@@ -287,6 +287,11 @@ Non-trio tweaks (step 2) **skip this**, exactly as they skip the gate.
 **not** pull `flow.stories[].scenarios[]` into context to append a story, and read only the touched
 entity's rows out of `erd.table[]`.
 
+**Flows.** When `flow.flows[]` exists, keep its screen ids in step with the same patch: add the new screen to the
+flow its job names, drop a removed id (and any `entry`, `decisions`, `ends` or `exits` that named it), rename it
+everywhere it appears. Report any outgoing link that leaves a flow with no matching `exits` entry. Never invent a
+flow: a screen no flow owns is reported, not placed.
+
 ### NEVER, in this step
 - NEVER touch an unpopulated slice. `flow.populated` / `erd.populated` false → skip and say so in one
   line. Flipping `populated` here buries the empty-state CTA behind a one-node diagram.

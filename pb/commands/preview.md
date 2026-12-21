@@ -81,6 +81,7 @@ reloads within about half a second; a burst of saves (a build writing several fi
 reload (`--debounce-ms`). The server checks the files every 0.3 s while a tab is open or a request
 arrived in the last minute and every 2 s otherwise — and a page request (`/`, `/design-system`,
 `/explore…`) checks them first, so a page is never rendered from files older than what is on disk.
+The Sandbox **View** segment switches Prototype | Canvas, and `?view=canvas[&flow=<id>]` deep-links to the canvas (optionally one flow).
 A registry that won't render (invalid JSON mid-edit, a missing shell anchor) shows a recoverable
 error page with the cause — fix and save, and it reloads clean.
 

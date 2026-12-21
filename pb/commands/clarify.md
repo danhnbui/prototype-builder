@@ -196,6 +196,9 @@ and N agents given one job list converge on one grouping.
    instead (`/pb:explore` → *The link*).
    Never ask "which do you like?" — a preference cannot be acted on; a pattern of scores can.
 
+`promote` also seeds `flow.flows[]` from the promoted jobs' screens when it is empty (one flow per job; a non-empty
+list is never overwritten). Show the seeded flows in the G-IA approval, so the user sees the starting canvas.
+
 ## ▛ G-IA — human gate ▟
 **STOP.** Wait for the user's pick on the page (scores there are optional). Silence is not approval. Every message sent while waiting,
 and the verdict, ends with the URL from `$T link <ia-id>`. Before the first of those messages, name the gate on the

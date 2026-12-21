@@ -247,6 +247,12 @@ def main():
               "meta.navHub = the hub component; ia.populated = true")
         check(after["screens"] == before["screens"] and after["components"] == before["components"],
               "screens[] and components[] are untouched — planned screens are /pb:plan's to build")
+        fl = (after.get("flow") or {}).get("flows")
+        check(isinstance(fl, list) and [f["id"] for f in fl] == ["track-order", "pay-cod", "file-report", "invite-team"]
+              and fl[1] == {"id": "pay-cod", "name": "pay cash on delivery", "jobs": ["pay-cod"], "entry": "pay",
+                            "screens": ["pay"], "ends": [{"id": "done", "label": "Done", "from": "pay"}]}
+              and (after["flow"].get("canvas") or {}).get("layout") == "auto",
+              "promote seeds flow.flows[] from the jobs' screens (one flow per job, entry first, end 'done' at the last)")
         stable = os.path.join(project, "memory", "explore", "_closed", "nav-ia")
         check(os.path.isfile(os.path.join(stable, "opt-1.ia.json")) and os.path.isfile(os.path.join(stable, "opt-2.ia.json"))
               and res_path(project, "opt-1") == os.path.join("memory", "explore", "_closed", "nav-ia", "opt-1.ia.json"),
@@ -276,6 +282,13 @@ def main():
               "hub.component null leaves meta.navHub and says so")
         check({j["id"]: j["screens"] for j in after2["ia"]["jobs"]}["pay-cod"] == ["pay", "home"],
               "a second promote appends without duplicating")
+        check(after2["flow"]["flows"] == after["flow"]["flows"],
+              "a second promote leaves a non-empty flow.flows[] untouched")
+        dup = {"ia": {"jobs": [{"id": "a", "want": "do a", "screens": ["x", "y"]}, {"id": "b", "want": "do b", "screens": ["y"]},
+                               {"id": "c", "want": "do c", "screens": ["z"]}]}}
+        check(explore._seed_flows(dup) == 2 and [f["id"] for f in dup["flow"]["flows"]] == ["a", "c"]
+              and dup["flow"]["flows"][0]["ends"][0]["from"] == "y",
+              "seeding never places a screen twice (job b is skipped, its only screen was a's)")
 
         print("reject")
         explore.cmd_init(reg_path, "nav-ia", options=2, ia=True)

@@ -20,6 +20,7 @@ secrets/PII before a hand-off or exit. It surfaces findings and suggested fixes;
   python3 "${CLAUDE_PLUGIN_ROOT}/tools/lint_registry.py" registry.json          # contract validator
   python3 "${CLAUDE_PLUGIN_ROOT}/tools/security_scan.py" registry.json  # secrets / PII audit
   ```
+  `lint_registry.py` includes **R-FLOWS** (`flow.flows[]`: ids resolve, one home flow per screen, an entry and an end per flow).
   Both print `<SEVERITY> [<CODE>] <where>: <msg>` and use the shared exit code (0 clean · 1 warnings ·
   2 errors); on a clean run each prints `✓ <label>: clean — <path>`.
 
