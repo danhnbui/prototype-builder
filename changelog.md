@@ -2,6 +2,16 @@
 
 All notable changes to Product Builder. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+- **Pick and Spacing inside a framed real app.** A screen that frames the project's own front end (another
+  origin, e.g. a Vite dev server) could not be measured: the browser keeps the documents apart, so the bar's
+  tools turned on and saw nothing. The preview now serves `/__pb/frame-agent.js`; the app loads it in dev
+  builds when it is framed (snippet in `template/frame-agent.js`), and the bar's Pick and Spacing reach it over
+  the existing postMessage relay. Pick names the React component chain under the pointer and a click copies
+  `route › Component › … (tag.class)` without operating the app; Spacing draws margin, padding, gap and free
+  space. I, M and Esc inside the app keep the bar's buttons in step.
+
 ## [3.4.0] — 2026-12-21
 
 *The Prototype tab gets a second view: every user flow on one board, with live screens. And the laptop window

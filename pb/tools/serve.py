@@ -1204,7 +1204,31 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_explore([p for p in path.split("/")[2:] if p])
         if path == "/favicon.ico":
             return self._send(b"", ctype="image/x-icon", status=204)
+        if path == "/__pb/frame-agent.js":
+            return self.serve_frame_agent()
         return self.serve_static(path)
+
+    def serve_frame_agent(self):
+        """GET /__pb/frame-agent.js — the script an app a screen frames loads (dev only) so the bar's Pick and
+        Spacing measure inside it (template/frame-agent.js says how). The app is another origin and loads it
+        with a plain <script src>, so no CORS header is needed, but the server-wide CORP same-origin would
+        block it: this one response says cross-origin. It is the plugin's own static file, never project data."""
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "template", "frame-agent.js")
+        try:
+            with open(path, "rb") as fh:
+                data = fh.read()
+        except OSError:
+            return self._send(b"404 not found", ctype="text/plain", status=404)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/javascript; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        for name, value in SECURITY_HEADERS:
+            if name != "Cross-Origin-Resource-Policy":
+                self.send_header(name, value)
+        self.send_header("Cross-Origin-Resource-Policy", "cross-origin")
+        self.end_headers()
+        self._write(data)
 
     def serve_preview(self):
         html, err = render_current(self.state)

@@ -13080,8 +13080,14 @@
     function pbRelayFrames() {
       // /explore/<target> is the compare page: it frames options only to look at them
       if (/^\/explore\/[^\/]+\/?$/.test(location.pathname)) return [];
+      // A frame inside a screen is the project's real app (a live-route screen): told too, so the frame
+      // agent it loads (template/frame-agent.js, served at /__pb/frame-agent.js) measures inside it. An app
+      // without the agent ignores the message, and the parent's own tool then has nothing to measure there.
       return Array.prototype.filter.call(document.querySelectorAll('iframe[src]'), function (f) {
-        try { return !!f.contentWindow && new URL(f.getAttribute('src'), location.href).searchParams.get('embed') === '1'; } catch (e) { return false; }
+        try {
+          if (!f.contentWindow) return false;
+          return new URL(f.getAttribute('src'), location.href).searchParams.get('embed') === '1' || !!f.closest('.proto-screen');
+        } catch (e) { return false; }
       });
     }
     function pbRelayTell(win, tool, on) {
