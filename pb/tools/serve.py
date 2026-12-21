@@ -2391,7 +2391,8 @@ def main():
         log("  frames    ✗ frame proxy off: %s" % e)
     if fp_cfg:
         try:
-            _fp_srv, fp_origin = frame_proxy.start(fp_cfg, os.path.normpath(os.path.join(here, "..", "template", "frame-agent.js")))
+            _fp_srv, fp_origin = frame_proxy.start(fp_cfg, os.path.normpath(os.path.join(here, "..", "template", "frame-agent.js")),
+                                                 url.rstrip("/"))
             PREVIEW_API["frameProxy"] = {"from": fp_cfg["target"], "to": fp_origin}
             log("  frames    %s served at %s with Pick and Spacing (frame-proxy.json); its backend must allow that origin"
                 % (fp_cfg["target"], fp_origin))

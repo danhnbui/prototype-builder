@@ -33,6 +33,7 @@
   'use strict';
   if (window.__pbFrameAgent || window.parent === window) return;
   window.__pbFrameAgent = 1;
+  var SELF = document.currentScript;
 
   var on = { pick: false, spacing: false };
   var hot = null, raf = 0, notice = null, noticeT = 0, ptr = { x: 0, y: 0 };
@@ -122,7 +123,11 @@
     var path = names.length ? (comps.length > 3 ? '… › ' : '') + names.join(' › ') : desc;
     var route = location.pathname + (location.hash || '');
     return { path: path, desc: names.length ? desc : '', hint: comps.length ? '' : 'no component',
-             copy: [route].concat(comps.slice(-4)).concat(tag && comps.indexOf(tag) < 0 ? [tag] : []).join(' › ') + ' (' + desc + ')' };
+             copy: copyText([route].concat(comps.slice(-4)).concat(tag && comps.indexOf(tag) < 0 ? [tag] : []), desc) };
+  }
+  // Plain clipboard text, never markup: "route › Comp › Comp (tag.class)".
+  function copyText(names, desc) {
+    return names.join(' › ') + ' ' + ['(', desc, ')'].join('');
   }
 
   /* ---- spacing (after pb's pbSpacingMeasure; one document, so no scale factor) ---------------- */
@@ -238,7 +243,18 @@
   function redraw() { if (!raf) { raf = requestAnimationFrame(draw); rafT = setTimeout(draw, 60); } }
 
   /* ---- state and messages ------------------------------------------------------------------- */
-  function tell(m) { try { window.parent.postMessage(m, '*'); } catch (e) { /* parent gone */ } }
+  // Messages go to the prototype's origin only: the frame's ancestor (Chrome, Safari), else the one the
+  // preview's frame proxy wrote on this script tag, else the referrer. Unknown: nothing is sent.
+  function parentOrigin() {
+    if (location.ancestorOrigins && location.ancestorOrigins.length) return location.ancestorOrigins[0];
+    if (SELF && SELF.getAttribute('data-pb-parent')) return SELF.getAttribute('data-pb-parent');
+    try { return document.referrer ? new URL(document.referrer).origin : ''; } catch (e) { return ''; }
+  }
+  function tell(m) {
+    var to = parentOrigin();
+    if (!to || to === 'null') return;
+    try { window.parent.postMessage(m, to); } catch (e) { /* parent gone */ }
+  }
   function set(tool, val, report) {
     val = !!val;
     if (on[tool] === val) return;

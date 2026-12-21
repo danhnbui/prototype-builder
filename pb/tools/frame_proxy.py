@@ -59,6 +59,7 @@ class _Handler(BaseHTTPRequestHandler):
     target = None        # urlsplit of the app's origin
     origin = None        # "http://localhost:<port>", the proxy's own origin
     agent_file = None
+    parent = ""          # the prototype's origin, written on the script tag (the agent posts only there)
 
     def log_message(self, *a):   # quiet: the dev server logs its own requests
         pass
@@ -142,7 +143,7 @@ class _Handler(BaseHTTPRequestHandler):
                 tgt = self.target.scheme + "://" + self.target.netloc
                 if v.startswith(tgt):
                     v = self.origin + v[len(tgt):]
-            self.send_header(k, v)
+            self.send_header(_clean(k), _clean(v))
         if stream:   # a long-lived stream: pass it on as it comes, then hang up
             self.send_header("Connection", "close")
             self.close_connection = True
@@ -156,7 +157,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         data = res.read()
         if html and res.status == 200:
-            data = inject(data)
+            data = inject(data, self.parent)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         if self.command != "HEAD":
@@ -201,16 +202,36 @@ class _Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = do_HEAD = _handle
 
 
-_HEAD = re.compile(rb"<head(\s[^>]*)?>", re.I)
-TAG = b'<script src="' + AGENT_PATH.encode() + b'" async data-pb-frame-agent></script>'
+def _clean(s):
+    """A header name or value with no CR / LF: the app's headers are passed on, never a way to add one."""
+    return str(s).replace("\r", "").replace("\n", "")
 
 
-def inject(html):
-    """The agent's <script> right after <head>, or at the top when the page has none; once."""
-    if TAG in html:
+def _head_end(html):
+    """The index just after the first <head> or <head ...> tag, else -1. A plain scan, linear in the page."""
+    low = html.lower()
+    i = low.find(b"<head")
+    while i != -1:
+        nxt = low[i + 5:i + 6]
+        if nxt == b">" or nxt in (b" ", b"\t", b"\n", b"\r", b"\f"):
+            j = low.find(b">", i + 5)
+            return j + 1 if j != -1 else -1
+        i = low.find(b"<head", i + 5)
+    return -1
+
+
+_SAFE_ORIGIN = re.compile(r"^https?://[A-Za-z0-9.\-\[\]:]+$")
+
+
+def inject(html, parent=""):
+    """The agent's <script> right after <head>, or at the top when the page has none; once. `parent` (the
+    prototype's origin) goes on the tag, for browsers that do not give the frame its ancestor's origin."""
+    if b"data-pb-frame-agent" in html:
         return html
-    m = _HEAD.search(html)
-    return html[:m.end()] + TAG + html[m.end():] if m else TAG + html
+    attr = b' data-pb-parent="' + parent.encode() + b'"' if parent and _SAFE_ORIGIN.match(parent) else b""
+    tag = b'<script src="' + AGENT_PATH.encode() + b'" async data-pb-frame-agent' + attr + b'></script>'
+    at = _head_end(html)
+    return html[:at] + tag + html[at:] if at != -1 else tag + html
 
 
 class _Server(ThreadingHTTPServer):
@@ -225,11 +246,11 @@ class _Server(ThreadingHTTPServer):
         pass   # a browser dropping a connection mid-request is normal churn
 
 
-def start(cfg, agent_file):
+def start(cfg, agent_file, parent=""):
     """Start the proxy on a daemon thread; returns (server, origin). Raises OSError when the port is busy."""
     target = urllib.parse.urlsplit(cfg["target"])
     origin = "http://localhost:%d" % cfg["port"]
-    handler = type("FrameProxyHandler", (_Handler,), {"target": target, "origin": origin, "agent_file": agent_file})
+    handler = type("FrameProxyHandler", (_Handler,), {"target": target, "origin": origin, "agent_file": agent_file, "parent": parent})
     srv = _Server(("127.0.0.1", cfg["port"]), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, origin
