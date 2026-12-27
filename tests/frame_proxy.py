@@ -161,7 +161,8 @@ def test_inject():
     check(frame_proxy.inject(b"<header></header><head></head>").find(b"<script") > b"<header></header><head>".find(b"<head>"),
           "<header> is not mistaken for <head>")
     evil = frame_proxy.inject(b"<head></head>", 'http://a.test" onload="x javascript:alert(1) http://ok.test:1')
-    check(b"onload" not in evil and b"javascript" not in evil and b"http://ok.test:1" in evil,
+    m = re.search(rb'data-pb-parent="([^"]*)"', evil)
+    check(b"onload" not in evil and b"javascript" not in evil and m is not None and m.group(1) == b"http://ok.test:1",
           "only plain http(s) origins are written on the tag")
     with open(AGENT, encoding="utf-8") as fh:
         js = fh.read()
