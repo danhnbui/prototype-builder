@@ -18,12 +18,19 @@ to the target, so the dev server's host check passes; Accept-Encoding asks for i
 X-Frame-Options and a CSP frame-ancestors are dropped (the prototype frames the page); a Location that points
 at the target is pointed back at the proxy. WebSocket upgrades (Vite's HMR) are tunnelled byte for byte.
 Loopback only: the proxy binds 127.0.0.1 and answers only Host localhost / 127.0.0.1 on its own port.
+
+The agent goes on every HTML page with a body, error pages included (a 404 or a 500 from the dev server is a
+screen too). It is a blocking, same-origin <script src> that removes its own tag as it runs, so the page the
+app hydrates has no node the server did not render (React 18 fails hydration on one) and a CSP that allows
+'self' scripts still lets it run. /__pb/frame-proxy.json says which preview owns the proxy, so a second
+preview that finds the port taken can name it.
 """
 import http.client, json, os, re, select, socket, threading, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CONFIG_FILE = "frame-proxy.json"
 AGENT_PATH = "/__pb/frame-agent.js"
+INFO_PATH = "/__pb/frame-proxy.json"
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer",
        "transfer-encoding", "upgrade", "content-length", "accept-encoding", "host"}
 TIMEOUT = 60
@@ -59,7 +66,11 @@ class _Handler(BaseHTTPRequestHandler):
     target = None        # urlsplit of the app's origin
     origin = None        # "http://localhost:<port>", the proxy's own origin
     agent_file = None
-    parent = ""          # the prototype's origin, written on the script tag (the agent posts only there)
+    parent = ""          # the prototype's origin(s), written on the script tag (the agent posts only there)
+    # The response is written in several small pieces (status, headers, body). With Nagle's algorithm on, the
+    # second piece waits for the browser's delayed ACK of the first: about 40 ms per request on a kept-alive
+    # connection, which turned a 0.4 s Vite page into 4.7 s. Off, as every dev server has it.
+    disable_nagle_algorithm = True
 
     def log_message(self, *a):   # quiet: the dev server logs its own requests
         pass
@@ -93,6 +104,14 @@ class _Handler(BaseHTTPRequestHandler):
     def _handle(self):
         if not self._host_ok():
             return self._plain(403, "pb frame proxy: unknown Host")
+        if self.path.split("?", 1)[0] == INFO_PATH:
+            body = json.dumps({"pb": "frame-proxy", "parent": self.parent, "target": "%s://%s" % (self.target.scheme, self.target.netloc)}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return self.wfile.write(body)
         if self.path.split("?", 1)[0] == AGENT_PATH:
             try:
                 with open(self.agent_file, "rb") as fh:
@@ -156,7 +175,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
             return
         data = res.read()
-        if html and res.status == 200:
+        if html and data and res.status >= 200 and res.status not in (204, 304) and self.command != "HEAD":
             data = inject(data, self.parent)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
@@ -225,11 +244,14 @@ _SAFE_ORIGIN = re.compile(r"^https?://[A-Za-z0-9.\-\[\]:]+$")
 
 def inject(html, parent=""):
     """The agent's <script> right after <head>, or at the top when the page has none; once. `parent` (the
-    prototype's origin) goes on the tag, for browsers that do not give the frame its ancestor's origin."""
+    prototype's origin, or several separated by spaces) goes on the tag, for browsers that do not give the frame
+    its ancestor's origin. Not async: it runs while the page is parsed and removes its own tag (see the module
+    docstring), before any module script hydrates."""
     if b"data-pb-frame-agent" in html:
         return html
-    attr = b' data-pb-parent="' + parent.encode() + b'"' if parent and _SAFE_ORIGIN.match(parent) else b""
-    tag = b'<script src="' + AGENT_PATH.encode() + b'" async data-pb-frame-agent' + attr + b'></script>'
+    ok = [o for o in str(parent or "").split() if _SAFE_ORIGIN.match(o)]
+    attr = b' data-pb-parent="' + " ".join(ok).encode() + b'"' if ok else b""
+    tag = b'<script src="' + AGENT_PATH.encode() + b'" data-pb-frame-agent' + attr + b'></script>'
     at = _head_end(html)
     return html[:at] + tag + html[at:] if at != -1 else tag + html
 
@@ -244,6 +266,26 @@ class _Server(ThreadingHTTPServer):
 
     def handle_error(self, request, client_address):
         pass   # a browser dropping a connection mid-request is normal churn
+
+
+def holder(port, timeout=1.5):
+    """What a pb frame proxy already on `port` says about itself ({pb, parent, target}), or None when nothing
+    answers there or what answers is not one. Lets a second preview say who holds the port, or share it."""
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+        c.request("GET", INFO_PATH, headers={"Host": "localhost:%d" % port})
+        r = c.getresponse()
+        body = r.read(4096)
+        c.close()
+        if r.status != 200:
+            return None
+        info = json.loads(body.decode("utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(info, dict) or info.get("pb") != "frame-proxy":
+        return None
+    parent = str(info.get("parent") or "").split()
+    return {"pb": "frame-proxy", "parent": parent[0] if parent else "", "target": str(info.get("target") or "")}
 
 
 def start(cfg, agent_file, parent=""):

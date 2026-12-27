@@ -1,4 +1,4 @@
-/* pb frame agent (v3.5.0) — Pick and Spacing inside an app a pb prototype FRAMES.
+/* pb frame agent (v3.5.2) — Pick and Spacing inside an app a pb prototype FRAMES.
 
    A project whose screens frame its real front end (an iframe on the app's dev server, another origin)
    cannot be measured from the prototype page: the browser keeps the two documents apart. This script runs
@@ -7,8 +7,13 @@
    Spacing across an embedded shell"), version 1:
      parent -> here   { source:'pb', v:1, type:'pb:tool', tool:'pick'|'spacing', on:bool }
      here -> parent   { source:'pb-embed', v:1, type:'pb:tool-state', tool, on }
-                      { source:'pb-embed', v:1, type:'pb:ready' }   once loaded, so a reloaded app gets the tools back
+                      { source:'pb-embed', v:1, type:'pb:ready' }   as soon as it runs, again on load, and in answer to
+     parent -> here   { source:'pb', v:1, type:'pb:hello' }         (sent after every load of the frame), so a
+                      reloaded app gets the tools back and the parent can tell a frame that has no agent
    Only messages from window.parent are read. The payload is a tool name and a boolean, nothing else.
+
+   Served by the preview's frame proxy it arrives as a blocking <script src> at the top of <head> and removes its
+   own tag at once: the page React hydrates then has no node the server did not render.
 
    Load it in the app, dev builds only, when the page is framed. The preview serves it at
    /__pb/frame-agent.js on its own origin, which the app reads from location.ancestorOrigins (Chrome,
@@ -31,9 +36,13 @@
    I toggles Pick, M toggles Spacing, Esc turns both off — never while typing in a field. */
 (function () {
   'use strict';
+  var SELF = document.currentScript;
+  // The prototype's origin(s), from the tag the frame proxy wrote; then the tag goes (see above), also when
+  // the app is open in a tab of its own, where the agent does nothing else.
+  var PARENTS = ((SELF && SELF.getAttribute('data-pb-parent')) || '').split(/\s+/).filter(Boolean);
+  if (SELF && SELF.hasAttribute('data-pb-frame-agent') && SELF.parentNode) SELF.parentNode.removeChild(SELF);
   if (window.__pbFrameAgent || window.parent === window) return;
   window.__pbFrameAgent = 1;
-  var SELF = document.currentScript;
 
   var on = { pick: false, spacing: false };
   var hot = null, raf = 0, notice = null, noticeT = 0, ptr = { x: 0, y: 0 };
@@ -60,11 +69,15 @@
     'html.' + NS + '-picking,html.' + NS + '-picking *{cursor:copy!important}',
     'html.' + NS + '-spacing body *:not(.' + NS + '){outline:.5px dashed rgba(0,0,0,.3)!important;outline-offset:0!important}'
   ].join('');
-  var layer = null;
+  var layer = null, sheet = null;
   function root() {
+    // Each is put back on its own: a framework that re-renders <head> (or a whole document after a failed
+    // hydration) can take one and leave the other.
+    if (!sheet || !sheet.isConnected) {
+      sheet = document.createElement('style'); sheet.setAttribute('data-pb-frame-agent', ''); sheet.textContent = css;
+      (document.head || document.documentElement).appendChild(sheet);
+    }
     if (layer && layer.isConnected) return layer;
-    var st = document.createElement('style'); st.setAttribute('data-pb-frame-agent', ''); st.textContent = css;
-    (document.head || document.documentElement).appendChild(st);
     layer = document.createElement('div'); layer.setAttribute('data-pb-frame-agent', ''); layer.setAttribute('aria-hidden', 'true');
     layer.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2147483647';
     document.documentElement.appendChild(layer);
@@ -80,7 +93,7 @@
   /* ---- naming (Pick) ------------------------------------------------------------------------ */
   // React keeps the fiber on the DOM node (__reactFiber$<id>); walking .return gives the components
   // around it, innermost first. Host nodes (type is a string) and anonymous wrappers are skipped.
-  var SKIP = /^(Fragment|StrictMode|Suspense|Provider|Consumer|Context|ForwardRef|Memo|Anonymous|_c\d*)$|Provider$|Context$|^(Router|Routes|Route|RenderedRoute|Outlet|DataRouter.*|RouterProvider|Navigate|Link|NavLink|HydratedRouter|ServerRouter|ErrorBoundary|RenderErrorBoundary|DefaultErrorComponent)$/;
+  var SKIP = /^(Fragment|StrictMode|Suspense|Provider|Consumer|Context|ForwardRef|Memo|Anonymous|_c\d*)$|Provider$|Context$|^With(ComponentProps|HydrateFallbackProps|ErrorBoundaryProps)\d*$|^(Router|Routes|Route|RenderedRoute|Outlet|DataRouter.*|RouterProvider|Navigate|Link|NavLink|HydratedRouter|ServerRouter|ErrorBoundary|RenderErrorBoundary|DefaultErrorComponent)$/;
   function fiberOf(el) {
     for (var k in el) if (k.indexOf('__reactFiber$') === 0 || k.indexOf('__reactInternalInstance$') === 0) return el[k];
     return null;
@@ -243,17 +256,19 @@
   function redraw() { if (!raf) { raf = requestAnimationFrame(draw); rafT = setTimeout(draw, 60); } }
 
   /* ---- state and messages ------------------------------------------------------------------- */
-  // Messages go to the prototype's origin only: the frame's ancestor (Chrome, Safari), else the one the
-  // preview's frame proxy wrote on this script tag, else the referrer. Unknown: nothing is sent.
-  function parentOrigin() {
-    if (location.ancestorOrigins && location.ancestorOrigins.length) return location.ancestorOrigins[0];
-    if (SELF && SELF.getAttribute('data-pb-parent')) return SELF.getAttribute('data-pb-parent');
-    try { return document.referrer ? new URL(document.referrer).origin : ''; } catch (e) { return ''; }
+  // Messages go to the prototype's origin only: the frame's ancestor (Chrome, Safari), else the ones the
+  // preview's frame proxy wrote on this script tag (the page may be open as 127.0.0.1 or localhost; a message
+  // to the wrong one is dropped by the browser), else the referrer. Unknown: nothing is sent.
+  function parentOrigins() {
+    if (location.ancestorOrigins && location.ancestorOrigins.length) return [location.ancestorOrigins[0]];
+    if (PARENTS.length) return PARENTS;
+    try { return document.referrer ? [new URL(document.referrer).origin] : []; } catch (e) { return []; }
   }
   function tell(m) {
-    var to = parentOrigin();
-    if (!to || to === 'null') return;
-    try { window.parent.postMessage(m, to); } catch (e) { /* parent gone */ }
+    parentOrigins().forEach(function (to) {
+      if (!to || to === 'null') return;
+      try { window.parent.postMessage(m, to); } catch (e) { /* parent gone */ }
+    });
   }
   function set(tool, val, report) {
     val = !!val;
@@ -267,7 +282,9 @@
   }
   window.addEventListener('message', function (ev) {
     var m = ev && ev.data;
-    if (ev.source !== window.parent || !m || typeof m !== 'object' || m.v !== 1 || m.source !== 'pb' || m.type !== 'pb:tool') return;
+    if (ev.source !== window.parent || !m || typeof m !== 'object' || m.v !== 1 || m.source !== 'pb') return;
+    if (m.type === 'pb:hello') return ready();
+    if (m.type !== 'pb:tool') return;
     if (m.tool !== 'pick' && m.tool !== 'spacing') {
       if (typeof m.tool === 'string' && m.tool.length <= 32) tell({ source: 'pb-embed', v: 1, type: 'pb:tool-state', tool: m.tool, on: false, supported: false });
       return;
@@ -304,9 +321,20 @@
     return ok ? Promise.resolve() : Promise.reject(new Error('copy failed'));
   }
   // While picking, the app is not operated: capture on the window runs before React's root listener,
-  // so a click copies and does nothing else. Alt-click is left to the app.
+  // so a click copies and does nothing else. Alt-click operates the app: routers ignore a click with a modifier
+  // (and Chrome saves a link on Alt-click), so it is replayed as a plain click on the same element.
+  var passing = false;
   function swallow(e) {
-    if (!on.pick || e.altKey || mine(e.target)) return;
+    if (!on.pick || passing || mine(e.target)) return;
+    if (e.altKey) {
+      if (e.type !== 'click') return;
+      var at = e.target && e.target.nodeType === 1 ? e.target : null;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!at) return;
+      passing = true;
+      try { at.click(); } finally { passing = false; }
+      return;
+    }
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.type !== 'click') return;
     var el = e.target && e.target.nodeType === 1 ? e.target : hot;
@@ -327,6 +355,9 @@
     else if (k === 'm') { e.preventDefault(); set('spacing', !on.spacing, true); }
   }, true);
 
+  // At once (the parent can reach the tools while a slow page still loads), and again on load in case the
+  // parent was not listening yet; it answers each with the tools that are on, which is harmless twice.
   function ready() { tell({ source: 'pb-embed', v: 1, type: 'pb:ready' }); }
-  if (document.readyState === 'complete') ready(); else window.addEventListener('load', ready);
+  ready();
+  if (document.readyState !== 'complete') window.addEventListener('load', ready);
 })();

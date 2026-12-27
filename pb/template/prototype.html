@@ -13124,9 +13124,43 @@
     function pbRelayTell(win, tool, on) {
       try { win.postMessage({ source: 'pb', v: 1, type: 'pb:tool', tool: tool, on: !!on }, '*'); } catch (e) { /* a frame that is gone */ }
     }
+    /* Is anyone listening in there? A frame inside a screen that never answers is an app without pb's frame
+       agent: the frame proxy is off (its port taken, no frame-proxy.json) or the app left the proxy (a link or
+       a redirect to its own address). Pick and Spacing then turn on and see nothing, which looked like the tools
+       breaking at random. After every load of such a frame, and when a tool turns on, the parent says pb:hello;
+       an agent (or an embedded pb shell) answers pb:ready. No answer in 1.5 s while a tool is on: the frame is
+       marked data-pb-agent="none" and a toast says why, once per load. */
+    var PB_RELAY_PROBE_MS = 1500;
+    function pbRelayProbe(f) {
+      if (!f || !f.contentWindow) return;
+      var seq = f._pbProbe = (f._pbProbe || 0) + 1;
+      f._pbHeard = false;
+      try { f.contentWindow.postMessage({ source: 'pb', v: 1, type: 'pb:hello' }, '*'); } catch (e) { /* a frame that is gone */ }
+      setTimeout(function () {
+        if (f._pbProbe !== seq || !f.isConnected) return;
+        if (f._pbHeard) { f.removeAttribute('data-pb-agent'); return; }
+        if (!f.closest('.proto-screen') || !(pbPickOn || pbSpacingOn)) return;
+        f.setAttribute('data-pb-agent', 'none');
+        if (f._pbWarned === seq) return;
+        f._pbWarned = seq;
+        pbUiToast(pbRelayNoAgentTitle(), { note: pbRelayNoAgentWhy(), tone: 'fail' });
+      }, PB_RELAY_PROBE_MS);
+    }
+    function pbRelayNoAgentTitle() {
+      var t = pbPickOn && pbSpacingOn ? 'Pick and Spacing' : pbPickOn ? 'Pick' : 'Spacing';
+      return t + ' can\u2019t reach the app in this screen';
+    }
+    function pbRelayNoAgentWhy() {
+      var pv = window.PB_PREVIEW || {}, fp = pv.frameProxy;
+      if (pv.frameProxyError) return String(pv.frameProxyError);
+      if (fp && fp.from && fp.to) return 'It left the frame proxy (' + fp.to.replace(/^https?:\/\//, '') + '): a link or a redirect went to ' +
+        fp.from.replace(/^https?:\/\//, '') + ' directly. Press R to reset the screen, and link inside the app with relative URLs.';
+      return 'pb can\u2019t measure inside another site. Put frame-proxy.json next to registry.json ({"target": "<the app\u2019s address>"}) and restart the preview.';
+    }
     // Called at the end of pbPickSet / pbSpacingSet: tell the frames below, report to the page above.
     function pbRelayChanged(tool) {
       var on = pbRelayOn(tool);
+      if (on) pbRelayFrames().forEach(function (f) { if (f.closest('.proto-screen') && f._pbHeard !== true) pbRelayProbe(f); });
       if (pbRelayIsChild()) {
         try { window.parent.postMessage({ source: 'pb-embed', v: 1, type: 'pb:tool-state', tool: tool, on: on }, '*'); } catch (e) { /* no parent to tell */ }
       }
@@ -13136,6 +13170,10 @@
       var m = ev && ev.data;
       if (!m || typeof m !== 'object' || m.v !== 1) return;
       try {
+        if (m.source === 'pb' && m.type === 'pb:hello') {
+          if (pbRelayIsChild() && ev.source === window.parent) window.parent.postMessage({ source: 'pb-embed', v: 1, type: 'pb:ready' }, '*');
+          return;
+        }
         if (m.source === 'pb' && m.type === 'pb:tool') {
           if (!pbRelayIsChild() || ev.source !== window.parent) return;
           if (pbRelayTools().indexOf(m.tool) < 0) {   // a tool this shell does not have: say so once
@@ -13148,6 +13186,7 @@
         } else if (m.source === 'pb-embed' && (m.type === 'pb:tool-state' || m.type === 'pb:ready')) {
           var from = pbRelayFrames().filter(function (f) { return f.contentWindow === ev.source; })[0];
           if (!from) return;
+          if (m.type === 'pb:ready') from._pbHeard = true;
           if (m.type === 'pb:ready') { pbRelayTools().forEach(function (t) { if (pbRelayOn(t)) pbRelayTell(from.contentWindow, t, true); }); return; }
           if (m.supported === false || pbRelayTools().indexOf(m.tool) < 0 || typeof m.on !== 'boolean' || m.on === pbRelayOn(m.tool)) return;
           pbRelaySkip = ev.source;   // the frame that reported is not told what it just said
@@ -13157,6 +13196,11 @@
     }
     (function pbRelayWire() {
       window.addEventListener('message', pbRelayOnMessage);
+      // load does not bubble, but it is seen on the way down: one capturing listener hears every frame's loads
+      document.addEventListener('load', function (e) {
+        var f = e.target;
+        if (f && f.tagName === 'IFRAME' && f.closest && f.closest('.proto-screen') && pbRelayFrames().indexOf(f) >= 0) pbRelayProbe(f);
+      }, true);
       if (!pbRelayIsChild()) return;
       var ready = function () { try { window.parent.postMessage({ source: 'pb-embed', v: 1, type: 'pb:ready' }, '*'); } catch (e) { /* no parent */ } };
       if (document.readyState === 'complete') ready(); else window.addEventListener('load', ready);

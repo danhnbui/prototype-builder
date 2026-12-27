@@ -2,6 +2,44 @@
 
 All notable changes to Product Builder. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+*Pick and Spacing inside a framed app (the v3.5.0 frame proxy) felt unreliable. Six causes, each reproduced with a
+React Router app behind the proxy.*
+
+- **The proxy is fast.** It wrote each response in pieces with Nagle's algorithm on, so every request after the
+  first on a kept-alive connection waited about 40 ms for a delayed ACK: a Vite page of 250 modules took 4.7 s
+  through the proxy against 0.45 s direct. It now sends at once (0.5 s). The agent also says `pb:ready` as soon as
+  it runs, not only on `load`, so the tools reach a reloading app sooner.
+- **A frame without the agent says so.** A link or redirect to the app's own address (`localhost:5174`) left the
+  proxy, and Pick then turned on and saw nothing. After every load of a frame in a screen, and when a tool turns
+  on, the prototype sends `{source:'pb', v:1, type:'pb:hello'}`; the agent (and an embedded pb shell) answers
+  `pb:ready`. No answer in 1.5 s while a tool is on: the frame gets `data-pb-agent="none"` and a toast says why and
+  that R brings the screen back.
+- **A second preview no longer runs without the proxy in silence.** When the port is taken, `serve.py` asks what
+  holds it (`/__pb/frame-proxy.json`, new). Another pb preview serving the same app: this one frames through it.
+  Anything else: `window.PB_PREVIEW.frameProxyError` names the holder and the toast shows it.
+- **The app's sign-in cookies reach the frame.** A prototype on `127.0.0.1` framing the app on `localhost` is a
+  cross-site frame, so the browser kept the app's `SameSite` session cookie out of it and the app looked signed out.
+  With a frame proxy on, `127.0.0.1` redirects the prototype to `localhost` (the banner says so), and the agent
+  posts to both names.
+- **React 18 hydrates.** The agent's `<script>` in `<head>` was a node the server did not render, and React 18
+  threw "Hydration failed" and re-rendered the whole app. The tag is now blocking and same-origin and removes
+  itself as it runs, before any module script; a CSP that allows `'self'` still lets it run.
+- **Smaller.** A 404 or 500 page from the dev server gets the agent too. Pick labels skip React Router's
+  `WithComponentProps` / `WithErrorBoundaryProps` / `WithHydrateFallbackProps` wrappers. Alt-click while picking
+  follows a router link (routers ignore a modified click, and Chrome saved the link instead). The agent puts its
+  style back on its own when a framework drops it.
+- **Tests.** `tests/frame_proxy.py` (stdlib: config, injection, headers, error pages, keep-alive speed, the HMR
+  tunnel, the holder check, the redirect and sharing in `serve.py`) and `tests/frame_agent.py` (browser: the bar's
+  Pick and Spacing in a framed app, I and Esc inside it, Alt-click, a 404, the left-the-proxy toast). There were none.
+
+### Upgrading
+
+Nothing to do in the project. Update the plugin and restart `/pb:preview`; with `frame-proxy.json` it now opens at
+`http://localhost:<port>/`. An app that loads the agent itself (the dev snippet in `template/frame-agent.js`) keeps
+working; only the proxy's own tag removes itself.
+
 ## [3.5.1] — 2026-12-27
 
 *Three checks that reported the wrong thing, found by running pb's own tools on a finished prototype.*
