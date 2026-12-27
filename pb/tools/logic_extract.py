@@ -435,6 +435,13 @@ def collect_shell_defs(text):
     names = set(re.findall(r'^\s*function\s+([A-Za-z_$][\w$]*)', text, re.M))
     names |= set(re.findall(r'^\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:function|\()', text, re.M))
     names |= set(re.findall(r'window\.([A-Za-z_$][\w$]*)\s*=', text))
+    # The demo-model helpers are installed from a table, never declared by name:
+    #   runtime.js   { pbRole: nil, pbCan: yes, pbSandboxRow: function (spec) { … } }   (safe defaults)
+    #   the shell    { pbRole: () => …, pbSandboxRow: pbSandboxRowAdd }  ->  window[k] = real[k]
+    # so none of the three patterns above sees them, and a body that calls pbCan(), pbRole(), pbCtx(),
+    # pbSeed(), pbPersona() or pbSandboxRow() as the canon tells it to was reported L-UNDEF (5 false
+    # errors and exit 2 on fixtures/demo-model). A `pb*`-named key in the shell is a helper it installs.
+    names |= set(re.findall(r'(?<![\w$.])(pb[A-Z][\w$]*)\s*:(?!:)', text))
     return names
 
 
