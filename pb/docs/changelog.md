@@ -2,7 +2,7 @@
 
 All notable changes to Product Builder. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [3.5.2] — 2026-12-27
 
 *Pick and Spacing inside a framed app (the v3.5.0 frame proxy) felt unreliable. Six causes, each reproduced with a
 React Router app behind the proxy.*
