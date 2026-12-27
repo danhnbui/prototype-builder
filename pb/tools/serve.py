@@ -1116,6 +1116,10 @@ class Handler(BaseHTTPRequestHandler):
     state = None              # set on the class before the server starts
     hosts = frozenset(LOOPBACK_HOSTS)   # the Host names this server answers to; main() adds --host and --allow-host
     protocol_version = "HTTP/1.1"
+    # With a frame proxy on, the prototype is sent from 127.0.0.1 to this name: the framed app is on localhost,
+    # and a page on 127.0.0.1 is another SITE, so the browser would not send the app's SameSite cookies into
+    # the frame and the app would look signed out (main() sets it).
+    same_site_host = None
 
     def log_message(self, *_):  # silence per-request noise; the watcher logs what matters
         pass
@@ -1173,6 +1177,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self._write(body)
 
+    def _redirect(self, to):
+        self.send_response(302)
+        self.send_header("Location", to.replace("\r", "").replace("\n", ""))
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self._security_headers()
+        self.end_headers()
+
     def do_GET(self):
         if self._refuse_host():   # every route, the health probe and the event stream included
             return
@@ -1198,6 +1210,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/__pb_data":
             return self.serve_data()
         if path in ("/", "/index.html"):
+            if self.same_site_host and host_name(self.headers.get("Host") or "") == "127.0.0.1":
+                return self._redirect("http://%s:%d%s" % (self.same_site_host, self.server.server_address[1], self.path))
             return self.serve_preview()
         if path in ("/design-system", "/design-system/", "/design-system.html"):
             return self.serve_ds()
@@ -2390,14 +2404,36 @@ def main():
         fp_cfg = None
         log("  frames    ✗ frame proxy off: %s" % e)
     if fp_cfg:
+        # The agent posts only to the prototype's origin; the page may be open as 127.0.0.1 or localhost.
+        parents = "http://127.0.0.1:%d http://localhost:%d" % (port, port)
+        if args.host not in WILDCARD_HOSTS and args.host not in ("127.0.0.1", "localhost"):
+            parents = url.rstrip("/") + " " + parents
         try:
             _fp_srv, fp_origin = frame_proxy.start(fp_cfg, os.path.normpath(os.path.join(here, "..", "template", "frame-agent.js")),
-                                                 url.rstrip("/"))
+                                                 parents)
             PREVIEW_API["frameProxy"] = {"from": fp_cfg["target"], "to": fp_origin}
             log("  frames    %s served at %s with Pick and Spacing (frame-proxy.json); its backend must allow that origin"
                 % (fp_cfg["target"], fp_origin))
         except OSError as e:
-            log("  frames    ✗ frame proxy off: port %d is busy (%s)" % (fp_cfg["port"], e))
+            holder = frame_proxy.holder(fp_cfg["port"])
+            fp_origin = "http://localhost:%d" % fp_cfg["port"]
+            if holder and holder.get("target") == fp_cfg["target"]:
+                # another pb preview already serves the same app there: frame through it (Chrome and Safari give
+                # the agent this page's origin as its ancestor, so its messages still reach this page)
+                PREVIEW_API["frameProxy"] = {"from": fp_cfg["target"], "to": fp_origin, "shared": holder.get("parent") or ""}
+                log("  frames    %s served at %s by the pb preview at %s (it got the port first); "
+                    "if that preview stops, restart this one" % (fp_cfg["target"], fp_origin, holder.get("parent") or "?"))
+            else:
+                who = ("the pb preview at %s, for %s" % (holder.get("parent") or "?", holder.get("target") or "?") if holder
+                       else "another program")
+                why = ("Frame proxy is off: port %d is used by %s. Stop it (serve.py --stop, or quit it), then restart "
+                       "this preview." % (fp_cfg["port"], who))
+                PREVIEW_API["frameProxyError"] = why
+                log("  frames    ✗ %s (%s)" % (why, e))
+    if PREVIEW_API.get("frameProxy") and args.host in WILDCARD_HOSTS + ("127.0.0.1",):
+        Handler.same_site_host = "localhost"
+        log("  frames    open the prototype at http://localhost:%d/ (127.0.0.1 redirects there): the same site as the "
+            "framed app, so its sign-in cookies reach the frame" % port)
     if host_warning(args.host, Handler.hosts):
         log(host_warning(args.host, Handler.hosts))
     elif args.allow_host:
