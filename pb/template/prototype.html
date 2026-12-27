@@ -10570,7 +10570,7 @@
               initCanvas('flow', W, H, 0, { modWheel: 'auto' });
             });
           });
-        }).catch(function(){ pbDiagramsUnavailable('flow-viewport'); });
+        }).catch(function(){ pbDiagramsUnavailable('flow-viewport', true); });
       } else if (populated && document.getElementById('flow-canvas')) {
         initCanvas('flow', 1200, 380, 0, { modWheel: 'auto' });
       }
@@ -10578,22 +10578,30 @@
 
     /* Mermaid is the one script fetched from the internet. If it is missing (offline, blocked) or
        refused (integrity mismatch) or throws, the canvas says so instead of staying blank. */
-    function pbDiagramsUnavailable(viewportId) {
+    function pbDiagramsUnavailable(viewportId, drawFailed) {
       var vp = document.getElementById(viewportId);
       if (!vp) return;
       vp.classList.add('is-unavailable');
+      // drawFailed: Mermaid is loaded and rejected this diagram's text, so the connection is not the cause.
       vp.innerHTML = '<div class="pb-diagram-fail" role="status"><p class="empty-state-body">'
-        + 'Diagrams couldn\u2019t load. Mermaid is fetched from the internet, so check your connection.</p></div>';
+        + (drawFailed
+          ? 'This diagram couldn\u2019t be drawn: its Mermaid text has an error. Run /pb:plan --flow (or --data) to rewrite it.'
+          : 'Diagrams couldn\u2019t load. Mermaid is fetched from the internet, so check your connection.')
+        + '</p></div>';
     }
 
     function renderFlowPopulated() {
       const f = (PB_DATA && PB_DATA.flow) || {};
       const fStories = f.stories || [];
-      if (!f.mermaid && !(f.flows && f.flows.length) && f.html) {
+      // A flow is drawable here only when it carries its own diagram. Schema-15 `flow.flows[]` entries are
+      // screen lists for the Canvas ({ id, name, entry, screens[], … }) and have no `mermaid`; drawing one
+      // handed Mermaid the text "undefined", it threw, and the tab blamed the internet connection.
+      const drawn = (f.flows || []).filter(fl => fl && typeof fl.mermaid === 'string' && fl.mermaid.trim());
+      if (!f.mermaid && !drawn.length && f.html) {
         return `<div class="pb-main">${f.html}</div><aside class="pb-aside"><p class="pb-aside-empty">Legacy flow.</p></aside>`;
       }
-      // Multi-flow: prefer f.flows[]; fall back to the single f.mermaid.
-      const flows = (f.flows && f.flows.length) ? f.flows
+      // Multi-flow: prefer the flows that carry a diagram; fall back to the single f.mermaid.
+      const flows = drawn.length ? drawn
                   : (f.mermaid ? [{ name: 'Main flow', mermaid: f.mermaid }] : []);
       const idx = Math.min(state.flowIndex || 0, Math.max(0, flows.length - 1));
       const current = flows[idx];
@@ -12531,7 +12539,7 @@
               initCanvas('erd', W, H, 0, { modWheel: 'auto' });
             });
           });
-        }).catch(function(){ pbDiagramsUnavailable('erd-viewport'); });
+        }).catch(function(){ pbDiagramsUnavailable('erd-viewport', true); });
       }
     }
 

@@ -611,8 +611,14 @@ def run():
     with tempfile.TemporaryDirectory() as tmp:
         reg_path = copy_golden(tmp)
         login_path = os.path.join(tmp, "render", "screens", "login.js")
-        src = open(login_path, encoding="utf-8").read().replace(
-            'data-nav="account"', 'data-nav="ghost-screen"')
+        before = open(login_path, encoding="utf-8").read()
+        # The golden's login is component-first: it passes  dataNav: 'account'  to the button atom and
+        # never writes the attribute itself. Break whichever form the body uses, and prove the body
+        # changed: when this only replaced the attribute form it changed nothing, and the check below
+        # passed on a false T-REACH that the scanner raised against the untouched golden.
+        src = (before.replace('data-nav="account"', 'data-nav="ghost-screen"')
+                     .replace("dataNav: 'account'", "dataNav: 'ghost-screen'"))
+        check(src != before, "the sabotage changed login's body (the golden still links to account)")
         with open(login_path, "w", encoding="utf-8") as f:
             f.write(src)
         reg = load(reg_path)
@@ -629,6 +635,8 @@ def run():
         r = run_tool(TEST_RUN, reg_path, "--server")
         check(r.returncode != 0,
               f"--server flags the dangling data-nav (rc={r.returncode})\n{r.stdout}{r.stderr}")
+        check("ghost-screen" in (r.stdout + r.stderr),
+              "…and names the broken target, so it is this link that was flagged")
 
     # ── 6 · lint_registry.py --strict stays clean with the additive keys ─────────────
     print("lint_registry.py --strict (golden stays clean with the additive keys):")

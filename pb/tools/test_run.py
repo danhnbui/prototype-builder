@@ -92,6 +92,16 @@ ERROR, WARN = "ERROR", "WARN"
 # data-* attributes that declare a navigation target (must resolve to a screen id).
 NAV_ATTRS = ("data-nav", "data-go", "data-redirect")
 _NAV_RE = {attr: re.compile(attr + r'\s*=\s*"([^"]*)"') for attr in NAV_ATTRS}
+# A component-first body cannot write the target itself: only an atom may emit the attribute, so it
+# writes  data-nav="' + pbEscape(props.dataNav) + '"  and the screen passes  dataNav: 'account'.
+# Read as text, that attribute's "value" is a piece of JavaScript, which is no screen id and is not a
+# broken link either. So a computed value is skipped, and the literal a caller passes in the matching
+# prop is the target. (The golden fixture's own button reported 3 false T-REACH errors before this.)
+_COMPUTED = re.compile(r"""['"+$`{(]""")
+_PROP_NAV_RE = {
+    attr: re.compile(r"""\b""" + prop + r"""\s*:\s*(['"])([^'"]+)\1""")
+    for attr, prop in (("data-nav", "dataNav"), ("data-go", "dataGo"), ("data-redirect", "dataRedirect"))
+}
 _ACTION_RE = re.compile(r'data-action\s*=\s*"([^"]*)"')
 
 
@@ -536,6 +546,11 @@ def _extract_targets(body):
     out = []
     for attr, rx in _NAV_RE.items():
         for val in rx.findall(body or ""):
+            if _COMPUTED.search(val):
+                continue          # computed at render time: the caller's prop carries the target
+            out.append((attr, val))
+    for attr, rx in _PROP_NAV_RE.items():
+        for _quote, val in rx.findall(body or ""):
             out.append((attr, val))
     return out
 

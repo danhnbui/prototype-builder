@@ -2,6 +2,28 @@
 
 All notable changes to Product Builder. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [3.5.1] — 2026-12-27
+
+*Three checks that reported the wrong thing, found by running pb's own tools on a finished prototype.*
+
+- **The User Flow tab draws again.** Since schema 15, `flow.flows[]` lists each flow's screens for the Canvas.
+  The User Flow tab took that list as its diagrams, found no Mermaid text in it and drew nothing, and the page
+  said "check your connection" although Mermaid had loaded. The tab now treats a flow as a diagram only when it
+  carries its own `mermaid` text and otherwise draws `flow.mermaid`. A diagram whose text Mermaid rejects now
+  says so and names `/pb:plan --flow` (or `--data`) as the fix. Pinned by `tests/flow_tab_flows.py`.
+- **Reachability reads what a screen passes to its button.** A component-first body cannot write `data-nav`
+  itself, so the atom writes `data-nav="' + pbEscape(props.dataNav) + '"` and the screen passes
+  `dataNav: 'account'`. `test_run.py` read the atom's JavaScript as a target (a false `T-REACH` on every
+  component-first project, three on the golden) and missed the real link, so `--explore` called every screen a
+  dead end. A computed attribute value is now skipped, and a literal `dataNav` / `dataGo` / `dataRedirect` prop
+  is the target. Pinned by `tests/reach_props.py`.
+- **The logic check knows the shell's demo helpers.** `pbRole`, `pbSeed`, `pbSandboxRow` and the other helpers
+  the shell installs from an object table were reported as `L-UNDEF`. `logic_extract.py` now also collects
+  `pb*` names defined as object keys. Pinned by `tests/logic_shell_helpers.py`.
+- **A test that could not fail.** The broken-link check in `tests/test_sandbox.py` replaced text the golden does
+  not contain, so it changed nothing and passed on the false `T-REACH` above. It now breaks the real link,
+  proves the body changed and checks that the report names the broken target.
+
 ## [3.5.0] — 2026-12-21
 
 - **Pick and Spacing inside a framed real app.** A screen that frames the project's own front end (another
